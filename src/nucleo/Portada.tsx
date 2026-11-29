@@ -1,6 +1,6 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
-import type { Modulo } from './modulos';
+import { ChevronRight, ExternalLink } from 'lucide-react';
+import { ENLACES_EXTERNOS, type Modulo } from './modulos';
 import { ES_ENTORNO_PRUEBAS } from '../config/entorno';
 import { MenuUsuario } from './MenuUsuario';
 import type { Profesor } from '../modulos/convivencia/types/convivencia';
@@ -53,6 +53,28 @@ export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ us
             </li>
           );
         })}
+        {ENLACES_EXTERNOS.map(({ id, nombre, descripcion, icono: Icono, url }) => (
+          <li key={id}>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block h-full bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-sky-300 hover:shadow-md transition"
+            >
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-xl bg-sky-100 text-sky-700">
+                  <Icono className="w-6 h-6" />
+                </span>
+                <h2 className="font-semibold text-slate-900">{nombre}</h2>
+                <ExternalLink className="w-4 h-4 ml-auto text-slate-400" aria-hidden="true" />
+              </div>
+              <p className="text-sm text-slate-500 mt-3">{descripcion}</p>
+              <p className="text-xs text-slate-400 mt-3">
+                Se abre en una pestaña nueva<span className="sr-only"> (aplicación externa)</span>
+              </p>
+            </a>
+          </li>
+        ))}
       </ul>
     </main>
     <footer className="text-center text-xs text-slate-400 py-6">I.E.S. Blas Infante · Córdoba</footer>
