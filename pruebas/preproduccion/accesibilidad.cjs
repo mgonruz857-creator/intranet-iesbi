@@ -21,7 +21,7 @@ const PERFILES = [
   // Pantalla de entrada (sin sesión)
   {
     const { p, ctx } = await abrir(b, 'entrada', true);
-    await p.goto(URL + '/#/'); await p.waitForSelector('input[type=email]');
+    await p.goto(URL + '/#/'); await p.waitForSelector('input[type=email]'); await p.waitForTimeout(2000);
     await p.addScriptTag({ content: AXE });
     const r = await p.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] })).violations
       .map((v) => ({ id: v.id, impacto: v.impact, ayuda: v.help, n: v.nodes.length, ej: v.nodes.slice(0, 3).map((x) => x.target.join(' ') + ' :: ' + (x.failureSummary || '').split('\n')[1]) })));

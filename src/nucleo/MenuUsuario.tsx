@@ -16,7 +16,7 @@ export const MenuUsuario: React.FC<{ usuario: Profesor; oscuro?: boolean }> = ({
   const [abierto, setAbierto] = useState(false);
   const nombre = [usuario.nombre, usuario.apellidos].filter(Boolean).join(' ');
   const boton = oscuro
-    ? 'flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-700 hover:text-sky-300 cursor-pointer'
+    ? 'flex items-center justify-center gap-1.5 px-2 py-1 min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 rounded-lg hover:bg-slate-700 hover:text-sky-300 cursor-pointer'
     : 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 cursor-pointer';
   return (
     <>
@@ -26,7 +26,7 @@ export const MenuUsuario: React.FC<{ usuario: Profesor; oscuro?: boolean }> = ({
         <span className="truncate max-w-[12rem] sm:max-w-xs">{nombre || 'Mi perfil'}</span>
         <span className="sr-only"> (Mi perfil)</span>
       </button>
-      <button type="button" onClick={cerrarSesionIntranet} className={`${boton} ${oscuro ? '' : 'hover:bg-red-50 hover:text-red-700'}`}>
+      <button type="button" onClick={cerrarSesionIntranet} aria-label="Cerrar sesión" className={`${boton} ${oscuro ? '' : 'hover:bg-red-50 hover:text-red-700'}`}>
         <LogOut className="w-4 h-4 shrink-0" />
         <span className={oscuro ? 'hidden sm:inline' : ''}>Cerrar sesión</span>
       </button>
