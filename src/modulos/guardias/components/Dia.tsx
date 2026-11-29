@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Hand, Printer, RefreshCw, UserCog } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Printer, RefreshCw, UserCog } from 'lucide-react';
 import { llamarApi } from '../api';
 import { etiquetaGrupo } from '../../panel/api';
 import { descargarBase64, fechaLarga, hoyTexto, sumarDias, type Avisar, type FranjaCuadrante, type Guardia, type UsuarioGuardias } from '../tipos';
@@ -26,10 +26,10 @@ export default function Dia({ usuario, avisar }: Props) {
   const cargar = useCallback(async () => {
     const r = await llamarApi<{ guardias: Guardia[]; cuadrante: FranjaCuadrante[] }>('dia', { fecha });
     if (!r.ok) { avisar(r.mensaje || 'No se ha podido cargar el día.', true); setGuardias([]); return; }
-    // El servidor (Guardias 1.6.0) ya solo envía lo suyo a un docente; se filtra también aquí por si aún no está al día
+    // El servidor (Guardias 1.7.0) ya solo envía lo suyo a un docente; se filtra también aquí por si aún no está al día.
+    // Los grupos sin cubrir solo los ve y asigna Dirección/Jefatura (29/11/2026).
     const cuad = usuario.jefatura ? r.cuadrante : r.cuadrante.filter((f) => f.docentes.some((d) => d.email === usuario.email));
-    const deGuardiaA = (g: Guardia) => cuad.some((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta);
-    setGuardias(usuario.jefatura ? r.guardias : r.guardias.filter((g) => g.mia || g.propia || (!g.asignada && deGuardiaA(g))));
+    setGuardias(usuario.jefatura ? r.guardias : r.guardias.filter((g) => g.mia || g.propia));
     setCuadrante(cuad);
   }, [fecha, avisar, usuario.jefatura, usuario.email]);
 
@@ -224,7 +224,6 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
   const deGuardia = cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes);
-  const yoDeGuardia = deGuardia.some((d) => d.email === usuario.email);
 
   async function accion(nombre: string, datos: Record<string, unknown>, ok: string) {
     setOcupado(true);
@@ -285,12 +284,6 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
                 )}
               </div>
             </div>
-          )}
-          {!g.asignada && !g.propia && yoDeGuardia && (
-            <button disabled={ocupado} onClick={() => accion('coger', {}, 'Guardia asignada a usted.')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-sky-700 text-white text-sm font-semibold hover:bg-sky-800">
-              <Hand className="w-4 h-4" /> Cogerla yo
-            </button>
           )}
           {usuario.jefatura && g.estado !== 'HECHA' && (
             <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600">

@@ -37,7 +37,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.6.0';
+var VERSION = '1.7.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -74,7 +74,7 @@ var MENSAJES = {
   'ERROR_SIN_HORAS': 'Marque al menos una hora.',
   'ERROR_ARCHIVO': 'El archivo de la tarea no es válido o supera los 8 MB.',
   'ERROR_YA_AUSENTE': 'Ya hay una ausencia registrada para alguna de esas horas.',
-  'ERROR_NO_ES_DE_GUARDIA': 'Solo puede coger una guardia el docente que está de guardia a esa hora.',
+  'ERROR_SOLO_DIRECCION': 'Los grupos sin cubrir los asigna Dirección o Jefatura de Estudios.',
   'ERROR_YA_ASIGNADA': 'Esa guardia ya está asignada.',
   'ERROR_YA_TIENE_GUARDIA': 'Ya tiene otra guardia a esa hora.',
   'ERROR_YA_HECHA': 'Esa guardia ya está hecha: no se puede quitar.',
@@ -463,8 +463,8 @@ function misAusencias_(u, req, ahora) {
 /**
  * Guardias del día por hora, y el cuadrante (quién está de guardia en cada franja, también en el recreo).
  * Jefatura/Dirección lo ve todo (para el parte diario que se cuelga en la sala de profesores). Un docente solo ve
- * lo suyo (29/11/2026): las guardias que le tocan, las horas de su propia ausencia, las que han quedado sin cubrir
- * en una hora en la que él está de guardia (para poder cogerlas) y, del cuadrante, solo sus franjas de guardia.
+ * lo suyo (29/11/2026): las guardias que le tocan, las horas de su propia ausencia y, del cuadrante, solo sus
+ * franjas de guardia. Los grupos sin cubrir no los ve: los asigna siempre Dirección/Jefatura (decisión del 29/11/2026).
  */
 function dia_(u, req, ahora) {
   var fecha = req.fecha ? validarFecha_(req.fecha, true) : fechaTexto_(ahora);
@@ -475,8 +475,7 @@ function dia_(u, req, ahora) {
   var guardias = filas_(HOJA_GUARDIAS).filter(function (g) {
     var aus = ausencias[g[G.ausencia]];
     if (g[G.fecha] !== fecha || g[G.estado] === 'ANULADA' || !aus) return false;
-    if (u.jefatura || g[G.asignada] === u.email || aus[A.email] === u.email) return true;
-    return !g[G.asignada] && deGuardia_(u.email, dia, minutos_(g[G.desde]), minutos_(g[G.hasta]));
+    return u.jefatura || g[G.asignada] === u.email || aus[A.email] === u.email;
   }).map(function (g) { return vistaGuardia_(g, prof, u, ausencias[g[G.ausencia]]); });
   guardias.sort(function (a, b) { return a.desde.localeCompare(b.desde) || a.ausente.localeCompare(b.ausente, 'es'); });
 
@@ -546,24 +545,12 @@ function asignar_(u, req, ahora) {
   return { ok: true };
 }
 
-/** Un docente de guardia a esa hora coge una guardia que ha quedado sin cubrir. */
+/**
+ * Antes un docente de guardia podía coger una guardia sin cubrir. Desde el 29/11/2026 no: los grupos sin cubrir
+ * los asigna siempre Dirección/Jefatura (acción «asignar»). Se responde con un aviso claro a una app antigua.
+ */
 function coger_(u, req, ahora) {
-  var guardias = filas_(HOJA_GUARDIAS);
-  var i = indice_(guardias, G.id, req.id);
-  if (i < 0 || guardias[i][G.estado] === 'ANULADA') return fallo_('ERROR_NO_ENCONTRADA');
-  var g = guardias[i];
-  if (g[G.asignada]) return fallo_('ERROR_YA_ASIGNADA');
-  if (!deGuardia_(u.email, diaSemana_(g[G.fecha]), minutos_(g[G.desde]), minutos_(g[G.hasta]))) return fallo_('ERROR_NO_ES_DE_GUARDIA');
-  // Nadie cubre dos grupos a la vez
-  var d1 = minutos_(g[G.desde]), h1 = minutos_(g[G.hasta]);
-  var ocupado = guardias.some(function (o, k) {
-    return k !== i && o[G.estado] !== 'ANULADA' && o[G.fecha] === g[G.fecha] && o[G.asignada] === u.email &&
-      solapa_(d1, h1, minutos_(o[G.desde]), minutos_(o[G.hasta]));
-  });
-  if (ocupado) return fallo_('ERROR_YA_TIENE_GUARDIA');
-  hoja_(HOJA_GUARDIAS).getRange(i + 2, G.asignada + 1).setValues([[u.email]]);
-  hoja_(HOJA_GUARDIAS).getRange(i + 2, G.actualizada + 1).setValues([[ahora.toISOString()]]);
-  return { ok: true };
+  return fallo_('ERROR_SOLO_DIRECCION');
 }
 
 /** Jefatura: guardias de cada docente en el curso (empieza de cero el 1 de septiembre). */
