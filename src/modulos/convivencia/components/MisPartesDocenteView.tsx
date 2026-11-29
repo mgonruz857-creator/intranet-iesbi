@@ -26,6 +26,13 @@ import {
 import { Sancion, Alumno, Profesor, EstadoTramitacion, GrupoEducativo } from '../types/convivencia';
 import { EditarParteModal } from './EditarParteModal';
 
+
+/** Igual que en el servidor: tramitado = Jefatura ya ha hecho algo con él; desde entonces solo lo cambia Jefatura. */
+export function parteTramitado(s: Sancion): boolean {
+  return (!!s.estado_tramitacion && s.estado_tramitacion !== 'PENDIENTE_NOTIFICACION') ||
+    !!String(s.observaciones_tramitacion || '').trim() || !!s.fecha_comunicacion_familia;
+}
+
 interface MisPartesDocenteViewProps {
   sanciones: Sancion[];
   alumnos: Alumno[];
@@ -464,7 +471,7 @@ export const MisPartesDocenteView: React.FC<MisPartesDocenteViewProps> = ({
                           <span>Imprimir / PDF</span>
                         </button>
 
-                        {onEditParte && (
+                        {onEditParte && !parteTramitado(sancion) && (
                           <button
                             type="button"
                             onClick={() => setParteToEdit(sancion)}
@@ -475,7 +482,11 @@ export const MisPartesDocenteView: React.FC<MisPartesDocenteViewProps> = ({
                           </button>
                         )}
 
-                        {onDeleteParte && (
+                        {parteTramitado(sancion) && (
+                          <span className="text-[11px] text-slate-600" title="Una vez tramitado, solo Jefatura puede modificarlo o borrarlo">Solo Jefatura puede cambiarlo</span>
+                        )}
+
+                        {onDeleteParte && !parteTramitado(sancion) && (
                           <button
                             type="button"
                             onClick={() => {

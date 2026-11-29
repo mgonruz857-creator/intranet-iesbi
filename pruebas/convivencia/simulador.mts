@@ -8,7 +8,7 @@ import { ARCHIVO_DB_DRIVE } from '../../src/modulos/convivencia/config/entorno.t
  * fechas: fecha de modificación de cada archivo (cambia con setContent o con tocarExterno()).
  * Se puede compartir "drive" entre dos servidores (p. ej. el v1 y el v2 a la vez).
  */
-export function crearServidor(codigo: string, archivoInicial?: any, opciones?: { drive?: any; esperaLock?: () => void; extra?: Record<string, any> | ((ctx: any) => Record<string, any>) }) {
+export function crearServidor(codigo: string, archivoInicial?: any, opciones?: { drive?: any; esperaLock?: () => void; codigosAutomaticos?: boolean; extra?: Record<string, any> | ((ctx: any) => Record<string, any>) }) {
   const drive = opciones?.drive || { archivos: {} as Record<string, string>, fechas: {} as Record<string, number>, reloj: 1 };
   const archivos = drive.archivos;
   if (archivoInicial) { archivos['DB'] = JSON.stringify(archivoInicial); drive.fechas['DB'] = drive.reloj++; }
@@ -46,6 +46,7 @@ export function crearServidor(codigo: string, archivoInicial?: any, opciones?: {
       getProperties: () => Object.fromEntries(props), setProperties: (o: Record<string, string>) => { for (const k in o) props.set(k, o[k]) } }) },
     LockService: { getScriptLock: () => ({
       waitLock: () => { if (lockOcupado) throw new Error('Bloqueo anidado o simultáneo en el simulador'); lockOcupado = true; opciones?.esperaLock?.(); },
+      tryLock: () => { if (lockOcupado) throw new Error('Bloqueo anidado o simultáneo en el simulador'); lockOcupado = true; opciones?.esperaLock?.(); return true; },
       releaseLock: () => { lockOcupado = false; } }) },
     Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (_a: string, t: any) => (llamadasCifrado++, 0) || Array.from(crypto.createHash('sha256').update(typeof t === 'string' ? Buffer.from(t, 'utf8') : Buffer.from(t.map((b: number) => b & 255))).digest()).map(b => b > 127 ? b - 256 : b),
@@ -61,7 +62,16 @@ export function crearServidor(codigo: string, archivoInicial?: any, opciones?: {
   const extra = opciones?.extra;
   Object.assign(ctx, typeof extra === 'function' ? extra(ctx) : extra || {});
   vm.createContext(ctx); vm.runInContext(codigo, ctx);
-  const post = (obj: any) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(obj) } }).texto);
+  // Primer acceso con código (29/11/2026): las pruebas antiguas entran sin él; el simulador hace de Jefatura y lo pone
+  // solo, salvo con { codigosAutomaticos: false } (la prueba primer_acceso comprueba el código de verdad).
+  const post = (obj: any) => {
+    if (opciones?.codigosAutomaticos !== false && obj && obj.accion === 'login' && !obj.codigo && obj.email
+        && typeof ctx.crearCodigoPrimerAcceso === 'function') {
+      const e = String(obj.email).toLowerCase().trim();
+      if (!props.get('CLAVE_' + e)) obj = { ...obj, codigo: ctx.codigoPrimerAcceso(e) || ctx.crearCodigoPrimerAcceso(e) };
+    }
+    return JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(obj) } }).texto);
+  };
   /** Simula que alguien (otra versión de la app) modifica el archivo por fuera de este servidor. */
   const tocarExterno = (db: any) => { archivos['DB'] = JSON.stringify(db); drive.fechas['DB'] = drive.reloj++; };
   return { post, archivos, props, cache, ctx, drive, tocarExterno, cifrados: () => llamadasCifrado };
