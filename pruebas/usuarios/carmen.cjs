@@ -1,5 +1,5 @@
 // Carmen, 62 años, poca soltura: móvil, escribe despacio, se equivoca, pulsa dos veces. Primer acceso.
-const { chromium, URL, abrir, botonesPequenos, desborda, guardar } = require('./lib.cjs');
+const { chromium, URL, abrir, codigoPrimerAcceso, botonesPequenos, desborda, guardar } = require('./lib.cjs');
 (async () => {
   const b = await chromium.launch();
   const { p, diario, paso, texto } = await abrir(b, 'carmen', true);
@@ -12,14 +12,21 @@ const { chromium, URL, abrir, botonesPequenos, desborda, guardar } = require('./
     const n = (await p.$$('input[type=password]')).length;
     return `campos de contraseña: ${n}; ` + (await texto()).match(/(primer|Primer|cree|Cree|elija|Elija)[^.]{0,120}/)?.[0];
   });
+  await paso('Escribe el código de primer acceso que le ha dado Jefatura', async () => {
+    await p.fill('#codigo-primer-acceso', await codigoPrimerAcceso('carmen.veterana.ficticia@g.educaand.es'));
+    return 'código escrito';
+  });
   await paso('Pone una contraseña corta ("carmen")', async () => {
     for (const i of await p.$$('input[type=password]')) await i.fill('carmen');
+    // Desde el 29/11/2026 el botón no se activa hasta que la contraseña es válida (el aviso de 8 caracteres está a la vista)
+    if (await p.locator('button[type=submit]').isDisabled()) return 'botón «Entrar» desactivado; aviso: ' + ((await texto()).match(/Mín\. 8[^)]*\)/) || ['?'])[0];
     await p.click('button[type=submit]'); await p.waitForTimeout(3000);
     return (await texto()).match(/(contraseña|clave)[^.]{0,140}/i)?.[0];
   });
   await paso('Repite la contraseña pero se equivoca en la segunda', async () => {
     const c = await p.$$('input[type=password]');
     await c[0].fill('Carmen2026!'); if (c[1]) await c[1].fill('Carmen2026');
+    if (await p.locator('button[type=submit]').isDisabled()) return 'botón desactivado; aviso: ' + ((await texto()).match(/no coinciden[^.]{0,60}/i) || ['sin aviso visible'])[0];
     await p.click('button[type=submit]'); await p.waitForTimeout(3000);
     return (await texto()).match(/(no coinciden|coincid)[^.]{0,100}/i)?.[0] || 'sin aviso visible';
   });
@@ -85,7 +92,7 @@ const { chromium, URL, abrir, botonesPequenos, desborda, guardar } = require('./
   await paso('Va a Guardias → Ausencias para avisar de que el lunes va al médico', async () => {
     await p.goto(URL + '/#/guardias'); await p.waitForTimeout(6000);
     await p.click('text=Ausencias'); await p.waitForTimeout(3000);
-    await p.fill('input[type=date]', '2026-11-23'); await p.waitForTimeout(3000);
+    await p.fill('input[type=date]', '2026-11-30'); await p.waitForTimeout(3000);
     return (await texto()).match(/Lunes[^]{0,40}/i)?.[0] || '';
   });
   notas.push({ pantalla: 'ausencias', pequenos: (await botonesPequenos(p)).slice(0, 15), desborda: await desborda(p) });

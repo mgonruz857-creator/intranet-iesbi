@@ -1,6 +1,6 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
-const URL = 'http://localhost:3014';
+const URL = process.env.URL_APP || 'http://localhost:3014';
 const OUT = (process.env.CAPTURAS || '/tmp/perfiles-capturas');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -27,6 +27,14 @@ async function abrir(b, quien, movil) {
   return { p, ctx, diario, paso, texto };
 }
 
+const API = process.env.URL_API || 'http://localhost:8788';
+/** Primer acceso (desde el 29/11/2026): hace falta el código que da Jefatura; se pide al servidor local como administrador. */
+async function codigoPrimerAcceso(email) {
+  const api = async (o) => (await fetch(API, { method: 'POST', body: JSON.stringify(o) })).json();
+  const t = (await api({ accion: 'login', email: 'mgonruz857@g.educaand.es', clave: 'Infante2026' })).token;
+  return (await api({ accion: 'restablecerClave', token: t, email })).codigo || '';
+}
+
 async function entrar(p, email, clave, { primera = false, lento = false } = {}) {
   await p.goto(URL + '/#/');
   await p.waitForSelector('input[type=email]', { timeout: 15000 });
@@ -34,6 +42,7 @@ async function entrar(p, email, clave, { primera = false, lento = false } = {}) 
   else await p.fill('input[type=email]', email);
   await p.locator('input[type=email]').blur();
   await p.waitForTimeout(2500);
+  if (await p.$('#codigo-primer-acceso')) await p.fill('#codigo-primer-acceso', await codigoPrimerAcceso(email));
   const claves = await p.$$('input[type=password]');
   for (const i of claves) await i.fill(clave);
   await p.click('button[type=submit]');
@@ -52,4 +61,4 @@ async function desborda(p) {
   return p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2 ? document.documentElement.scrollWidth : 0);
 }
 function guardar(diario) { fs.writeFileSync(`${OUT}/${diario.quien}.json`, JSON.stringify(diario, null, 1)); }
-module.exports = { OUT, chromium, URL, abrir, entrar, botonesPequenos, desborda, guardar };
+module.exports = { OUT, chromium, URL, abrir, entrar, codigoPrimerAcceso, botonesPequenos, desborda, guardar };
