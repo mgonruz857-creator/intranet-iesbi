@@ -189,3 +189,4 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       servidor del centro (`src/config/modulosCentro.ts`, `MODULO_APAGADO`); entrar sin esperar turno y aviso `OCUPADO`;
       cambiar la contraseña cierra otras sesiones; 8 caracteres para las nuevas. Pendiente: pegar Intranet.gs en PRUEBAS,
       probarlo y, con su sí, pasarlo al centro (web + Intranet.gs de producción, nueva versión).
+- [x] 29/11: abrir un expediente a quien no está a 0 puntos pide confirmación (conducta grave decidida por Dirección).

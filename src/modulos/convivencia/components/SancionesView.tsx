@@ -63,6 +63,8 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
 }) => {
   const [formulario, setFormulario] = useState<Formulario | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
+  // Expediente a quien no está a 0 puntos (conducta grave): se pide confirmación una vez
+  const [avisoPuntos, setAvisoPuntos] = useState<string | null>(null);
   const [aEliminar, setAEliminar] = useState<ExpedienteSancion | null>(null);
   const [mostrarCompletados, setMostrarCompletados] = useState(true);
   const [generando, setGenerando] = useState<string | null>(null);
@@ -79,6 +81,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
       setTimeout(() => setResaltado(null), 4000);
     } else {
       setErrorForm(null);
+      setAvisoPuntos(null);
       setFormulario(nuevoFormulario(abrirParaAlumno));
     }
     onAbrirParaAlumnoAtendido?.();
@@ -117,6 +120,12 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
     if (!f.fecha_desde || !f.fecha_hasta) return setErrorForm('Indique las fechas de inicio y fin de la sanción.');
     if (f.fecha_hasta < f.fecha_desde) return setErrorForm('La fecha final no puede ser anterior a la inicial.');
     if (!f.fecha_documento) return setErrorForm('Indique la fecha del documento.');
+    const elegido = alumnoPorId.get(f.id_alumno);
+    if (!f.id_expediente && elegido && (elegido.puntos_actuales ?? 0) > 0 && avisoPuntos !== f.id_alumno) {
+      setErrorForm(null);
+      setAvisoPuntos(f.id_alumno);
+      return;
+    }
     const datos = {
       id_alumno: f.id_alumno,
       conducta_art37: f.conducta_art37,
@@ -130,6 +139,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
     else StorageService.crearExpediente(datos, currentUser.email);
     setFormulario(null);
     setErrorForm(null);
+    setAvisoPuntos(null);
     onDataChanged();
   };
 
@@ -229,7 +239,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Gavel className="w-5 h-5 text-sky-700" /> Sanciones</h2>
           <p className="text-xs text-slate-500 mt-0.5">Expedientes de sanción (Decreto 327/2010, art. 37), trámites y parte de sanción para la familia.</p>
         </div>
-        <button type="button" onClick={() => { setErrorForm(null); setFormulario(nuevoFormulario()); }}
+        <button type="button" onClick={() => { setErrorForm(null); setAvisoPuntos(null); setFormulario(nuevoFormulario()); }}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
           <Plus className="w-4 h-4" /> Nuevo expediente
         </button>
@@ -249,7 +259,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
             {pendientes.map((a) => (
               <li key={a.id_alumno} className="flex items-center justify-between gap-2 py-2">
                 <span className="text-xs text-rose-950 font-semibold">{a.apellidos}, {a.nombre} <span className="font-normal text-rose-700">· {etiquetaGrupo(a.grupo)}</span></span>
-                <button type="button" onClick={() => { setErrorForm(null); setFormulario(nuevoFormulario(a.id_alumno)); }}
+                <button type="button" onClick={() => { setErrorForm(null); setAvisoPuntos(null); setFormulario(nuevoFormulario(a.id_alumno)); }}
                   className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold cursor-pointer">
                   Abrir expediente
                 </button>
@@ -343,6 +353,12 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
             </label>
 
             {errorForm && <p className="text-rose-700 font-semibold">{errorForm}</p>}
+            {!formulario.id_expediente && avisoPuntos && avisoPuntos === formulario.id_alumno && (
+              <p role="alert" className="text-amber-900 bg-amber-50 border border-amber-300 rounded-xl p-3 font-semibold">
+                {nombreAlumno(avisoPuntos)} tiene {alumnoPorId.get(avisoPuntos)?.puntos_actuales ?? 0} puntos: no ha llegado a 0.
+                Solo se abre expediente así por una conducta grave que decida Dirección. Si es el caso, pulse otra vez «Abrir expediente».
+              </p>
+            )}
 
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setFormulario(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold cursor-pointer">Cancelar</button>
