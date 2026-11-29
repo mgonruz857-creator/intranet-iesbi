@@ -20,8 +20,7 @@ import {
   School
 } from 'lucide-react';
 import { Profesor, LISTA_GRUPOS_OFICIALES } from '../types/convivencia';
-import { StorageService } from '../services/storageService';
-import { GoogleDriveSyncService } from '../services/googleDriveSyncService';
+import { AuthService } from '../services/authService';
 import { CambiarClaveForm } from './CambiarClaveForm';
 
 interface MiPerfilModalProps {
@@ -84,44 +83,26 @@ export const MiPerfilModal: React.FC<MiPerfilModalProps> = ({
     }
 
     setIsLoading(true);
-
-    setTimeout(() => {
-      const res = StorageService.actualizarPerfilPropioDocente(currentUser.email, {
-        nombre: nombre.trim(),
-        apellidos: apellidos.trim(),
-        departamento: departamento.trim() || 'Claustro Docente',
-        tutor_de_grupo: tutorDeGrupo.trim() || undefined,
+    AuthService.guardarMiPerfil({
+      nombre: nombre.trim(),
+      apellidos: apellidos.trim(),
+      departamento: departamento.trim() || 'Claustro Docente',
+      tutor_de_grupo: tutorDeGrupo.trim(),
+    })
+      .then((res) => {
+        setIsLoading(false);
+        if (!res.success || !res.profesor) {
+          setFeedback({ type: 'error', message: res.error || 'Error al guardar los datos del perfil.' });
+          return;
+        }
+        setFeedback({ type: 'success', message: 'Tus datos se han guardado.' });
+        onProfileUpdated(res.profesor);
+        setTimeout(() => onClose(), 1200);
+      })
+      .catch(() => {
+        setIsLoading(false);
+        setFeedback({ type: 'error', message: 'No hay conexión con el servidor. Inténtalo de nuevo.' });
       });
-
-      setIsLoading(false);
-
-      if (res.success && res.profesor) {
-        const profesorGuardado = res.profesor;
-        setIsLoading(true);
-        GoogleDriveSyncService.pushToGoogleDrive()
-          .then((envio) => {
-            setIsLoading(false);
-            if (envio.avisos && envio.avisos.length) {
-              setFeedback({ type: 'error', message: envio.avisos.join(' ') });
-              return;
-            }
-            setFeedback({
-              type: 'success',
-              message: envio.success
-                ? 'Tus datos de perfil se han guardado en Google Drive.'
-                : 'Tus datos se han guardado en este dispositivo y se enviarán a Google Drive en cuanto haya conexión.',
-            });
-            onProfileUpdated(profesorGuardado);
-            setTimeout(() => onClose(), 1200);
-          })
-          .catch(() => setIsLoading(false));
-      } else {
-        setFeedback({
-          type: 'error',
-          message: res.error || 'Error al guardar los datos del perfil.'
-        });
-      }
-    }, 250);
   };
 
   return (

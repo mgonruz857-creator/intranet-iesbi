@@ -78,8 +78,7 @@ ok('con una sola persona de guardia, una se asigna y la otra queda sin cubrir (n
   dia.length === 2 && asignadas.length === 1 && asignadas[0].asignada === CUENTAS.carmen, JSON.stringify(dia.map((g: any) => g.asignada)));
 const sinCubrir = dia.find((g: any) => !g.asignada);
 const tAnt = entrar(CUENTAS.antonio), tCar0 = entrar(CUENTAS.carmen);
-ok('quien no está de guardia a esa hora no puede cogerla', !!sinCubrir && !gua('coger', tAnt, { id: sinCubrir.id }).ok);
-ok('Carmen, que ya tiene otra a esa hora, tampoco la duplica', !!sinCubrir && !gua('coger', tCar0, { id: sinCubrir.id }).ok);
+ok('ningún docente puede cogerla él mismo (la asigna Dirección)', !!sinCubrir && !gua('coger', tAnt, { id: sinCubrir.id }).ok && !gua('coger', tCar0, { id: sinCubrir.id }).ok);
 ok('Jefatura sí puede asignarla a mano', !!sinCubrir && gua('asignar', tJefa, { id: sinCubrir.id, email: CUENTAS.antonio }).ok);
 
 console.log('== 6. Salidas: dos docentes dejan salir al mismo alumno a la vez');

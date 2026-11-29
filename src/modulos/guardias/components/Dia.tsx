@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Hand, Printer, RefreshCw, UserCog } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Printer, RefreshCw, UserCog } from 'lucide-react';
 import { llamarApi } from '../api';
 import { etiquetaGrupo } from '../../panel/api';
 import { descargarBase64, fechaLarga, hoyTexto, sumarDias, type Avisar, type FranjaCuadrante, type Guardia, type UsuarioGuardias } from '../tipos';
@@ -26,10 +26,10 @@ export default function Dia({ usuario, avisar }: Props) {
   const cargar = useCallback(async () => {
     const r = await llamarApi<{ guardias: Guardia[]; cuadrante: FranjaCuadrante[] }>('dia', { fecha });
     if (!r.ok) { avisar(r.mensaje || 'No se ha podido cargar el día.', true); setGuardias([]); return; }
-    // El servidor (Guardias 1.6.0) ya solo envía lo suyo a un docente; se filtra también aquí por si aún no está al día
+    // El servidor (Guardias 1.7.0) ya solo envía lo suyo a un docente; se filtra también aquí por si aún no está al día.
+    // Los grupos sin cubrir solo los ve y asigna Dirección/Jefatura (29/11/2026).
     const cuad = usuario.jefatura ? r.cuadrante : r.cuadrante.filter((f) => f.docentes.some((d) => d.email === usuario.email));
-    const deGuardiaA = (g: Guardia) => cuad.some((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta);
-    setGuardias(usuario.jefatura ? r.guardias : r.guardias.filter((g) => g.mia || g.propia || (!g.asignada && deGuardiaA(g))));
+    setGuardias(usuario.jefatura ? r.guardias : r.guardias.filter((g) => g.mia || g.propia));
     setCuadrante(cuad);
   }, [fecha, avisar, usuario.jefatura, usuario.email]);
 
@@ -43,6 +43,7 @@ export default function Dia({ usuario, avisar }: Props) {
   const todas = usuario.jefatura;
   const lista = (guardias || []).filter((g) => !todas || !soloMias || g.mia);
   const faltan = todas ? horasSinCubrir(guardias || [], cuadrante) : [];
+  const ausentesHoy = todas ? ausentesDelDia(guardias || []) : new Set<string>();
 
   return (
     <>
@@ -123,7 +124,7 @@ export default function Dia({ usuario, avisar }: Props) {
               <div key={f.desde + f.hasta} className={'rounded-xl border p-3 text-sm ' + (f.recreo ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200')}>
                 <div className="font-semibold tabular-nums">{f.desde}–{f.hasta}{f.recreo && <span className="ml-1.5 text-xs text-amber-800">Recreo</span>}</div>
                 <div className="text-xs text-slate-600 mt-1">{todas
-                  ? f.docentes.map((d) => d.nombre).join(' · ')
+                  ? f.docentes.map((d) => d.nombre + (ausentesHoy.has(d.email) ? ' (ausente)' : '')).join(' · ')
                   : (() => { const otros = f.docentes.filter((d) => d.email !== usuario.email); return otros.length ? 'Con ' + otros.map((d) => d.nombre).join(' · ') : 'Usted solo'; })()}</div>
               </div>
             ))}
@@ -135,14 +136,21 @@ export default function Dia({ usuario, avisar }: Props) {
   );
 }
 
+/** Docentes con ausencia este día: no cuentan como «de guardia» aunque su horario lo diga (el reparto ya los salta). */
+function ausentesDelDia(guardias: Guardia[]) {
+  return new Set(guardias.map((g) => g.ausenteEmail).filter(Boolean) as string[]);
+}
+
 /** Horas con algún grupo sin cubrir porque no hay bastantes docentes de guardia libres (solo Jefatura/Dirección). */
 function horasSinCubrir(guardias: Guardia[], cuadrante: FranjaCuadrante[]) {
+  const ausentes = ausentesDelDia(guardias);
   const horas = new Map<string, { desde: string; hasta: string; grupos: number; docentes: number; sinCubrir: Guardia[] }>();
   for (const g of guardias) {
     if (g.propia) continue;
     const k = g.desde + '-' + g.hasta;
     if (!horas.has(k)) {
-      const docentes = new Set(cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.map((d) => d.email)));
+      const docentes = new Set(cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.map((d) => d.email))
+        .filter((e) => !ausentes.has(e)));
       horas.set(k, { desde: g.desde, hasta: g.hasta, grupos: 0, docentes: docentes.size, sinCubrir: [] });
     }
     const h = horas.get(k)!;
@@ -156,6 +164,7 @@ function horasSinCubrir(guardias: Guardia[], cuadrante: FranjaCuadrante[]) {
 function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Guardia[]; cuadrante: FranjaCuadrante[] }) {
   const celda = 'border border-slate-400 px-2 py-1 align-top';
   const sinCubrir = guardias.filter((g) => !g.asignada).length;
+  const ausentes = ausentesDelDia(guardias);
   return (
     <div className="hidden print:block text-black text-[11px]">
       <style>{'@page { size: A4 portrait; margin: 12mm; }'}</style>
@@ -199,7 +208,7 @@ function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Gua
         <div className="mt-4">
           <div className="font-bold mb-1">Profesorado de guardia</div>
           {cuadrante.map((f) => (
-            <div key={f.desde + f.hasta}><span className="tabular-nums font-semibold">{f.desde}–{f.hasta}{f.recreo ? ' (recreo)' : ''}:</span> {f.docentes.map((d) => d.nombre).join(' · ')}</div>
+            <div key={f.desde + f.hasta}><span className="tabular-nums font-semibold">{f.desde}–{f.hasta}{f.recreo ? ' (recreo)' : ''}:</span> {f.docentes.map((d) => d.nombre + (ausentes.has(d.email) ? ' (ausente)' : '')).join(' · ')}</div>
           ))}
         </div>
       )}
@@ -215,7 +224,6 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
   const deGuardia = cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes);
-  const yoDeGuardia = deGuardia.some((d) => d.email === usuario.email);
 
   async function accion(nombre: string, datos: Record<string, unknown>, ok: string) {
     setOcupado(true);
@@ -276,12 +284,6 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
                 )}
               </div>
             </div>
-          )}
-          {!g.asignada && !g.propia && yoDeGuardia && (
-            <button disabled={ocupado} onClick={() => accion('coger', {}, 'Guardia asignada a usted.')}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-sky-700 text-white text-sm font-semibold hover:bg-sky-800">
-              <Hand className="w-4 h-4" /> Cogerla yo
-            </button>
           )}
           {usuario.jefatura && g.estado !== 'HECHA' && (
             <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600">

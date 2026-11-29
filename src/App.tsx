@@ -37,7 +37,7 @@ export default function App() {
   if (!modulo || !Componente) return <Portada usuario={usuario} modulos={visibles} />;
   return (
     <>
-      <BarraIntranet modulo={modulo.nombre} />
+      <BarraIntranet modulo={modulo.nombre} usuario={usuario} />
       <Suspense fallback={<div className="p-10 text-center text-slate-500">Cargando {modulo.nombre}…</div>}>
         <Componente />
       </Suspense>

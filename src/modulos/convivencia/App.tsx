@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Header 
 } from './components/Header';
@@ -40,9 +40,6 @@ import {
 import { 
   UserManualModal 
 } from './components/UserManualModal';
-import { 
-  MiPerfilModal 
-} from './components/MiPerfilModal';
 import { 
   LoginView 
 } from './components/LoginView';
@@ -84,6 +81,7 @@ import { InformeCambioVersion } from './components/InformeCambioVersion';
 import { TutoriaView } from './components/TutoriaView';
 import { SancionesView } from './components/SancionesView';
 import { EVENTO_SESION_CADUCADA } from './services/apiService';
+import { EVENTO_PERFIL_INTRANET } from '../../nucleo/MenuUsuario';
 import { guardarCola, hayCambiosSinSubir, contarCambiosSinSubir } from './services/colaPendiente';
 import { CUENTA_DRIVE } from './config/entorno';
 
@@ -132,6 +130,17 @@ export default function App() {
     return () => window.removeEventListener(EVENTO_SESION_CADUCADA, alCaducar);
   }, []);
 
+  // «Mi perfil» se guarda desde la franja de la intranet: refrescar el usuario y los datos
+  useEffect(() => {
+    const alCambiarPerfil = () => {
+      const u = AuthService.getCurrentUser();
+      if (u) setCurrentUser(u);
+      refreshAllDataRef.current();
+    };
+    window.addEventListener(EVENTO_PERFIL_INTRANET, alCambiarPerfil);
+    return () => window.removeEventListener(EVENTO_PERFIL_INTRANET, alCambiarPerfil);
+  }, []);
+
   const [currentView, setCurrentView] = useState<string>('imponer');
 
   // Application Data States
@@ -154,7 +163,6 @@ export default function App() {
   const [driveModalOpen, setDriveModalOpen] = useState<boolean>(false);
   const [securityModalOpen, setSecurityModalOpen] = useState<boolean>(false);
   const [manualModalOpen, setManualModalOpen] = useState<boolean>(false);
-  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
   const [expulsionBannerDismissed, setExpulsionBannerDismissed] = useState<boolean>(false);
   const [carnetInitialFilterEstado, setCarnetInitialFilterEstado] = useState<string>('TODOS');
   const [carnetFocusedAlumnoId, setCarnetFocusedAlumnoId] = useState<string | null>(null);
@@ -224,6 +232,8 @@ export default function App() {
     setAuditLogs(StorageService.getAuditLogs());
     setExpedientes(StorageService.getExpedientes());
   };
+  const refreshAllDataRef = useRef(refreshAllData);
+  refreshAllDataRef.current = refreshAllData;
 
   // Mantener el usuario de la sesión al día si Jefatura cambia su tutoría o su rol
   useEffect(() => {
@@ -519,7 +529,6 @@ export default function App() {
         onOpenDriveModal={() => setDriveModalOpen(true)}
         onOpenSecurityModal={() => setSecurityModalOpen(true)}
         onOpenManualModal={() => setManualModalOpen(true)}
-        onOpenProfileModal={() => setProfileModalOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -844,17 +853,7 @@ export default function App() {
         isAdmin={isAdmin}
       />
 
-      {/* Gestión de Datos Personales del Docente (Mi Perfil) */}
-      {profileModalOpen && (
-        <MiPerfilModal
-          currentUser={currentUser}
-          onClose={() => setProfileModalOpen(false)}
-          onProfileUpdated={(updatedUser) => {
-            setCurrentUser(updatedUser);
-            refreshAllData();
-          }}
-        />
-      )}
+      {/* «Mi perfil» está ahora en la franja de la intranet (src/nucleo/MenuUsuario.tsx) */}
 
       {/* Modal de Advertencia de Inactividad Próxima a Expirar (RGPD / Equipos Compartidos) */}
       {inactivityWarningSeconds !== null && (

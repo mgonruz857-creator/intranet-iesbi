@@ -143,15 +143,14 @@ r = pedir({ accion: 'asignar', token: tCarlos, id: g2.id, email: '' });
 ok('solo Jefatura cambia la asignación', !r.ok && r.codigo === 'ERROR_SIN_PERMISO');
 r = pedir({ accion: 'asignar', token: tJefa, id: g2.id, email: '' });
 ok('Jefatura la deja sin cubrir', r.ok);
-ok('el docente de guardia a esa hora ve la que ha quedado sin cubrir (para cogerla)',
-  pedir({ accion: 'dia', token: tBea, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id && !g.asignada));
-ok('...quien no está de guardia a esa hora, no', !pedir({ accion: 'dia', token: tDani, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id));
-r = pedir({ accion: 'coger', token: tDani, id: g2.id });
-ok('quien no está de guardia a esa hora no puede cogerla', !r.ok && r.codigo === 'ERROR_NO_ES_DE_GUARDIA');
+ok('el docente de guardia a esa hora NO ve la que ha quedado sin cubrir (la asigna Dirección, 29/11)',
+  !pedir({ accion: 'dia', token: tBea, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id));
+ok('...quien no está de guardia a esa hora, tampoco', !pedir({ accion: 'dia', token: tDani, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id));
 r = pedir({ accion: 'coger', token: tBea, id: g2.id });
-ok('el docente de guardia la coge', r.ok);
-r = pedir({ accion: 'coger', token: tBea, id: g2.id });
-ok('una guardia asignada no se puede volver a coger', !r.ok && r.codigo === 'ERROR_YA_ASIGNADA');
+ok('un docente de guardia no puede cogerla él mismo', !r.ok && r.codigo === 'ERROR_SOLO_DIRECCION');
+ok('...y sigue sin cubrir', pedir({ accion: 'dia', token: tJefa, fecha: LUNES }).guardias.find((g: any) => g.id === g2.id).asignada === '');
+r = pedir({ accion: 'asignar', token: tJefa, id: g2.id, email: BEA });
+ok('Jefatura se la asigna', r.ok);
 r = pedir({ accion: 'registrarAusencia', token: tBea, fecha: LUNES, motivo: 'Asuntos propios', horas: [{ desde: '11:00', hasta: '12:00' }] });
 ok('si quien cubre se ausenta ese día, se registra (sin decirle nada de la cobertura)', r.ok && r.reasignadas === undefined, JSON.stringify(r));
 dia = pedir({ accion: 'dia', token: tJefa, fecha: LUNES });
