@@ -194,6 +194,36 @@ export class AuthService {
     }
   }
 
+  /**
+   * «Mi perfil» de la intranet: guarda en el servidor central el nombre, apellidos, departamento y tutoría
+   * del propio docente y actualiza la sesión y la copia local del profesorado (sin marcarla para enviar).
+   */
+  static async guardarMiPerfil(datos: { nombre: string; apellidos: string; departamento: string; tutor_de_grupo: string }):
+    Promise<{ success: boolean; profesor?: Profesor; error?: string }> {
+    const token = this.getToken();
+    if (!token) return { success: false, error: 'No hay sesión iniciada.' };
+    const r = await llamarApi('guardarMiPerfil', { token, perfil: datos }, 45000);
+    if (!r.ok || !r.usuario) {
+      const antiguo = /desconocida/i.test(String(r.error || ''));
+      return { success: false, error: antiguo ? 'El servidor aún no tiene la versión nueva (falta «Nueva versión» en Gestionar implementaciones).' : String(r.mensaje || r.error || 'No se ha podido guardar.') };
+    }
+    const u = r.usuario as Partial<Profesor>;
+    const campos = { nombre: u.nombre, apellidos: u.apellidos, departamento: u.departamento,
+      tutor_de_grupo: u.tutor_de_grupo || undefined, tutoria_asignada_por: u.tutoria_asignada_por || undefined };
+    const actual = this.getCurrentUser();
+    const profesor = { ...(actual as Profesor), ...campos };
+    try {
+      const almacen = sessionStorage.getItem(SESSION_KEY) ? sessionStorage : localStorage;
+      almacen.setItem(SESSION_KEY, JSON.stringify(profesor));
+    } catch { /* sin almacenamiento */ }
+    const email = (profesor.email || '').toLowerCase();
+    const lista = StorageService.getProfesores();
+    if (lista.some((p) => (p.email || '').toLowerCase() === email)) {
+      StorageService.saveProfesores(lista.map((p) => ((p.email || '').toLowerCase() === email ? { ...p, ...campos } : p)));
+    }
+    return { success: true, profesor };
+  }
+
   /** Token de la sesión abierta en el servidor (o null). */
   static getToken(): string | null {
     try {

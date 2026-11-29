@@ -87,5 +87,23 @@ const gen = (entorno: string) => execSync(`npx tsx -e "import('./src/modulos/con
 ok('PRUEBAS: los dos encendidos', gen('PRUEBAS') === 'var MODULOS_ACTIVOS = { salidas: true, guardias: true };', gen('PRUEBAS'));
 ok('centro: los dos apagados (como en la portada)', gen('PRODUCCION') === 'var MODULOS_ACTIVOS = { salidas: false, guardias: false };', gen('PRODUCCION'));
 
+console.log('== 5. «Mi perfil» desde la franja de la intranet');
+const tLucia = post({ accion: 'login', email: CUENTAS.lucia, clave: 'Lucia2026' }).token;
+const ficha = (e: string) => db().profesores.find((x: any) => x.email.toLowerCase() === e.toLowerCase());
+const antesCarmen = JSON.stringify(ficha(CUENTAS.carmen));
+let mp = post({ accion: 'guardarMiPerfil', token: tLucia, perfil: { nombre: 'Lucía', apellidos: 'Tutora Cambiada', departamento: 'Música', tutor_de_grupo: '1ESO_A' } });
+ok('el docente cambia sus datos', mp.ok && ficha(CUENTAS.lucia).apellidos === 'Tutora Cambiada' && ficha(CUENTAS.lucia).departamento === 'Música', JSON.stringify(mp));
+ok('...y recibe su ficha (sin datos de otros)', mp.usuario?.email?.toLowerCase() === CUENTAS.lucia.toLowerCase() && !mp.profesores);
+mp = post({ accion: 'guardarMiPerfil', token: tLucia, perfil: { nombre: 'Lucía', apellidos: 'Tutora Cambiada', departamento: 'Música', tutor_de_grupo: '2ESO_A' } });
+ok('no puede quedarse una tutoría que ya tiene otro docente', !mp.ok && /tutor/i.test(mp.mensaje) && ficha(CUENTAS.lucia).tutor_de_grupo === '1ESO_A', JSON.stringify(mp));
+mp = post({ accion: 'guardarMiPerfil', token: tLucia, perfil: { nombre: 'Lucía', apellidos: 'Tutora Cambiada', departamento: 'Música', tutor_de_grupo: '4ESO_B' } });
+ok('sí una tutoría libre (queda anotado que la asignó ella)', mp.ok && ficha(CUENTAS.lucia).tutor_de_grupo === '4ESO_B' && ficha(CUENTAS.lucia).tutoria_asignada_por === 'DOCENTE');
+ok('...y en el registro de actividad', db().audit_logs.some((l: any) => l.entidad === 'Docente/Tutoria' && l.usuario_email.toLowerCase() === CUENTAS.lucia.toLowerCase()));
+mp = post({ accion: 'guardarMiPerfil', token: tLucia, perfil: { nombre: '', apellidos: 'x' } });
+ok('nombre vacío: rechazado', !mp.ok);
+mp = post({ accion: 'guardarMiPerfil', token: tLucia, perfil: { nombre: 'Lucía', apellidos: 'x', email: CUENTAS.carmen, rol: 'ROLE_ADMIN' } as any });
+ok('no puede cambiar su rol ni tocar a otro docente', ficha(CUENTAS.lucia).rol === 'ROLE_DOCENTE' && JSON.stringify(ficha(CUENTAS.carmen)) === antesCarmen);
+ok('sin sesión no se guarda nada', !post({ accion: 'guardarMiPerfil', token: 'falso', perfil: { nombre: 'a', apellidos: 'b' } }).ok);
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTodo correcto');
 process.exit(fallos ? 1 : 0);

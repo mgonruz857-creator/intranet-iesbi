@@ -408,17 +408,7 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Botón directo de Cerrar Sesión para agilidad y seguridad inmediata en sala de profesores */}
-            <button
-              type="button"
-              onClick={onLogout}
-              title={isShared ? "Cerrar sesión ahora (Equipo compartido del centro)" : "Cerrar sesión"}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:text-rose-950 bg-rose-50 hover:bg-rose-100/90 border border-rose-200/90 rounded-xl transition-all cursor-pointer shadow-2xs"
-            >
-              <LogOut className="w-3.5 h-3.5 text-rose-600" />
-              <span className="sm:hidden">Salir</span>
-              <span className="hidden sm:inline">Cerrar Sesión</span>
-            </button>
+            {/* «Cerrar sesión» directo está en la franja de la intranet (src/nucleo/MenuUsuario.tsx) */}
 
             {/* Mobile Menu Hamburger Button */}
             <div className="lg:hidden">

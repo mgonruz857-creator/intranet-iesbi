@@ -939,6 +939,7 @@ function doPost(e) {
       case 'marcarTutoriaVista': return salida(marcarTutoriaVista(req));
       case 'valeIntranet': return salida(valeIntranet(req));
       case 'perfilIntranet': return salida(perfilIntranet(req));
+      case 'guardarMiPerfil': return salida(guardarMiPerfil(req));
       case 'panelLeer': return salida(panelLeer(req));
       case 'guardarPermisos': return salida(guardarPermisos(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
@@ -1484,6 +1485,35 @@ function perfilIntranet(req) {
   var db = leerDb();
   var s = sesion(req.token, db);
   return { ok: true, usuario: perfilPublico(s.prof), permisos: permisosDe(db, s.prof) };
+}
+
+/**
+ * «Mi perfil» desde la franja de la intranet (29/11/2026): el propio docente cambia su nombre, apellidos,
+ * departamento y tutoría (mismas reglas que al guardarlo desde convivencia). No toca nada más.
+ */
+function guardarMiPerfil(req) {
+  var datos = req.perfil || {};
+  ['nombre', 'apellidos'].forEach(function (c) {
+    if (typeof datos[c] !== 'string' || !datos[c].trim()) fallo('DATOS', 'El nombre y los apellidos son obligatorios.');
+  });
+  ['nombre', 'apellidos', 'departamento', 'tutor_de_grupo'].forEach(function (c) {
+    if (datos[c] !== undefined && (typeof datos[c] !== 'string' || datos[c].length > 120)) fallo('DATOS', 'Datos del perfil no válidos.');
+  });
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 20000);
+  try {
+    var db = leerDb(true);
+    var s = sesion(req.token, db);
+    db.audit_logs = db.audit_logs || [];
+    var avisos = [];
+    actualizarPerfilPropio(db, { profesores: [{ email: s.email, nombre: datos.nombre, apellidos: datos.apellidos,
+      departamento: datos.departamento || 'Claustro Docente', tutor_de_grupo: (datos.tutor_de_grupo || '').trim() }] }, s, avisos);
+    if (avisos.length) return { ok: false, codigo: 'TUTORIA_OCUPADA', mensaje: avisos.join(' ') };
+    escribirDb(db);
+    return { ok: true, usuario: perfilPublico(buscarProfesor(db, s.email)) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Panel: profesorado con sus permisos y horarios. */
