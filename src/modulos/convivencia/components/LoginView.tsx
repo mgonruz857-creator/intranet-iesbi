@@ -49,6 +49,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [codigoAcceso, setCodigoAcceso] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -160,7 +161,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     setIsLoading(true);
     setAuthStage(isFirstTimeAccess ? 'Registrando su contraseña de forma segura...' : 'Comprobando sus credenciales...');
-    const res = await AuthService.login(cleanEmail, password, isSharedDevice);
+    const res = await AuthService.login(cleanEmail, password, isSharedDevice, isFirstTimeAccess ? codigoAcceso : '');
 
     if (res.success && res.user) {
       // Preparar los datos antes de mostrar la app (vienen con la respuesta del inicio de sesión)
@@ -363,9 +364,30 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </div>
                 <p className="text-[11px] leading-relaxed text-slate-700">
                   {requiresPasswordChange 
-                    ? 'Jefatura de Estudios ha solicitado que establezcas una nueva contraseña para continuar. Introduce una clave de al menos 6 caracteres combinando letras y números (ej: infante26).' 
-                    : 'Esta es tu primera vez accediendo al sistema. Introduce una contraseña que contenga al menos 6 caracteres combinando letras y números (ejemplo: infante26, blas2026). Se guardará de forma centralizada para que puedas usarla en cualquier equipo.'}
+                    ? 'Jefatura de Estudios ha solicitado que establezcas una nueva contraseña para continuar. Escribe el código de primer acceso que te ha dado Jefatura y una contraseña nueva de al menos 8 caracteres con letras y números (ej: infante26).' 
+                    : 'Es tu primera vez. Escribe el código de primer acceso que te ha dado Jefatura de Estudios y elige una contraseña de al menos 8 caracteres con letras y números (ejemplo: infante26, blas2026). Te servirá en cualquier equipo.'}
                 </p>
+              </div>
+            )}
+
+            {/* Código de primer acceso (lo da Jefatura desde el Panel del centro) */}
+            {isFirstTimeAccess && (
+              <div className="animate-in fade-in duration-150">
+                <label htmlFor="codigo-primer-acceso" className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Código de primer acceso (6 cifras)
+                </label>
+                <input
+                  id="codigo-primer-acceso"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={9}
+                  required
+                  value={codigoAcceso}
+                  onChange={(e) => setCodigoAcceso(e.target.value.replace(/[^0-9 ]/g, ''))}
+                  placeholder="Se lo da Jefatura de Estudios"
+                  className="block w-full px-3.5 py-2.5 text-sm tracking-widest placeholder:tracking-normal border border-slate-200 rounded-xl focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20 text-slate-900 bg-white"
+                />
               </div>
             )}
 
@@ -379,7 +401,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </label>
                 {isFirstTimeAccess && (
                   <span className="text-[10px] text-amber-800 bg-amber-100 font-semibold px-1.5 py-0.5 rounded border border-amber-200">
-                    Mín. 6 caráct. (letras y números)
+                    Mín. 8 caráct. (letras y números)
                   </span>
                 )}
               </div>
@@ -526,7 +548,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   isLoading || 
                   !isEducaand || 
                   password.trim().length === 0 ||
-                  (isFirstTimeAccess && (password.length < 6 || password !== confirmPassword))
+                  (isFirstTimeAccess && (password.length < 8 || password !== confirmPassword || codigoAcceso.replace(/\s+/g, '').length !== 6))
                 }
                 className="w-full flex items-center justify-center gap-2.5 py-3 px-4 bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm rounded-xl shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50 group"
               >

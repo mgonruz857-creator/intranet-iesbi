@@ -22,8 +22,8 @@ const db: any = {
 
 // 1) La app antigua (servidor v2 con contraseñas en sus propiedades)
 const viejo = crearServidor(generarServidorAppsScript(), db);
-ok('antigua: A fija su contraseña', viejo.post({ accion: 'login', email: A, clave: 'aaaa111' }).ok);
-ok('antigua: B fija su contraseña', viejo.post({ accion: 'login', email: B, clave: 'bbbb222' }).ok);
+ok('antigua: A fija su contraseña', viejo.post({ accion: 'login', email: A, clave: 'aaaa1111' }).ok);
+ok('antigua: B fija su contraseña', viejo.post({ accion: 'login', email: B, clave: 'bbbb2222' }).ok);
 const original = viejo.archivos['DB'];
 const propsViejas = new Map(viejo.props);
 propsViejas.set('TUT_VISTOS_' + A, '{"grupo":"1ESO_A","v":["s-1"]}');
@@ -62,8 +62,8 @@ ok('importar: confirma copia idéntica', reg.includes('IDÉNTICA'), reg);
 ok('importar: recuentos iguales (partes, alumnado, profesorado, compensaciones)', /ok {2}sanciones: original 1/.test(reg) && /ok {2}alumnos: original 1/.test(reg) && /ok {2}profesores: original 4/.test(reg) && /ok {2}compensaciones: original 1/.test(reg));
 ok('importar: el archivo de paso va a la papelera', nuevo.archivos['MIGRACION_DESDE_CONVIVENCIA.json'] === undefined);
 ok('importar: el archivo de datos no se toca', nuevo.archivos['DB'] === original);
-ok('A entra con su contraseña de siempre', nuevo.post({ accion: 'login', email: A, clave: 'aaaa111' }).ok);
-ok('B entra con su contraseña de siempre', nuevo.post({ accion: 'login', email: B, clave: 'bbbb222' }).ok);
+ok('A entra con su contraseña de siempre', nuevo.post({ accion: 'login', email: A, clave: 'aaaa1111' }).ok);
+ok('B entra con su contraseña de siempre', nuevo.post({ accion: 'login', email: B, clave: 'bbbb2222' }).ok);
 ok('A con una contraseña equivocada no entra', !nuevo.post({ accion: 'login', email: A, clave: 'otra999' }).ok);
 ok('C (contraseña de la versión 1 dentro del archivo) entra con la suya', nuevo.post({ accion: 'login', email: C, clave: 'ceee333' }).ok);
 ok('se conservan los partes que cada tutor ya ha visto', nuevo.props.get('TUT_VISTOS_' + A)?.includes('s-1') === true);

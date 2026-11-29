@@ -183,3 +183,9 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
 - [x] 29/11: Panel → Horarios: «Ver el horario de un docente» (tabla semanal, imprimible solo ella; sustitutos ven el
       del titular y el titular de baja dice quién lo cubre). Tabla compartida con «Mi horario» en `src/nucleo/horario/TablaHorario.tsx`.
       En PRUEBAS; pendiente su visto bueno para el centro. Puede que pida ponerlo también en otro sitio.
+- [x] 29/11: revisión completa de lo que está en producción (informe https://claude.ai/artifact/YMZ13ayaNiaVe6j2XpvzaC).
+      Arreglos en PRUEBAS (`pruebas/revision_29nov.test.mts`): código de primer acceso; partes tramitados solo los cambia
+      Jefatura (decisión de Miguel Ángel) y el servidor revisa los partes nuevos; Salidas y Guardias apagados también en el
+      servidor del centro (`src/config/modulosCentro.ts`, `MODULO_APAGADO`); entrar sin esperar turno y aviso `OCUPADO`;
+      cambiar la contraseña cierra otras sesiones; 8 caracteres para las nuevas. Pendiente: pegar Intranet.gs en PRUEBAS,
+      probarlo y, con su sí, pasarlo al centro (web + Intranet.gs de producción, nueva versión).

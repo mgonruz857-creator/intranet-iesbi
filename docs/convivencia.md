@@ -82,7 +82,16 @@ Antes de tocar nada, **no restaurar ni borrar sin que Miguel Ángel lo decida** 
 - El profesorado sin privilegios solo recibe lo imprescindible (el servidor filtra; `vistaDocente`).
   Los tutores ven completo lo de su grupo. Un docente puede asignarse una tutoría libre en su perfil.
 - El PDF de un expediente de sanción solo se genera con los 4 trámites marcados.
-- Primer acceso de un docente: escribe su contraseña dos veces (riesgo aceptado por Miguel Ángel).
+- Primer acceso de un docente (desde el 29/11/2026): escribe el **código de primer acceso** de 6 cifras que le da Jefatura
+  (Panel → Profesorado → Contraseña; acción `restablecerClave`, que devuelve `codigo`, vale 30 días y una sola vez) y su
+  contraseña dos veces (mínimo 8 caracteres con letras y números). Sin código nadie puede estrenar una cuenta ajena.
+  El administrador que olvide la suya: `restablecerClaveAdministrador` escribe el código en el registro del editor.
+- Partes del profesorado (desde el 29/11/2026): el servidor rechaza partes con puntos fuera de 0–10, con un alumno que
+  no existe o de más de unas 15.000 letras, y el docente nunca fija la tramitación. Su autor los corrige o borra solo
+  mientras Jefatura no los haya tramitado (estado distinto de pendiente, observaciones o fecha de comunicación); el
+  borrado queda en el registro. Después solo los cambia Jefatura.
+- Cambiar la contraseña cierra las sesiones de los demás equipos. Entrar no espera turno (solo para pasar una contraseña
+  de la versión 1); si hay demasiada cola, el servidor responde `OCUPADO` con un mensaje claro.
 - Resumen por correo a tutores: lunes a viernes 8:30, solo con partes nuevos, sin datos del alumnado.
 
 ## Documentos

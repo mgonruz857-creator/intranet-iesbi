@@ -22,6 +22,8 @@ console.log('== Un docente pone partes a alumnos de 1º ESO A y B');
 let yo = await entrar(DOC,'dani2026');
 for (const [al,txt] of [['a1','Hechos de Lucía'],['b1','Hechos de Hugo']]) S.imponerSancion({id_alumno:al,puntos_restados:2,codigo_infraccion:'LEV-PERTURBACION',tipo_conducta:'LEVE',fecha:'2026-10-08',hora_incidente:'10:00',nombre_profesor:'Dani',id_profesor:yo.id_profesor,descripcion_hechos:txt,timestamp:new Date().toISOString(),derivado_pac:false,estado_pac:'NO_APLICA',estado_tramitacion:'PENDIENTE_NOTIFICACION',observaciones_tramitacion:'Llamar a la familia'},DOC);
 ok('se guardan', (await G.pushToGoogleDrive()).success);
+// Jefatura anota una observación (el docente ya no puede ponerla él: 29/11/2026)
+{ const d=JSON.parse(srv.archivos['DB']); d.sanciones.forEach((x:any)=>{ if(x.id_alumno==='a1') x.observaciones_tramitacion='Llamar a la familia'; }); srv.tocarExterno(d); srv.cache.delete('DB2_VERIF'); }
 ok('el docente NO tutor no ve el menú "Mi Tutoría"', !A.getAllowedNavItems(yo).some((i:any)=>i.id==='tutoria'));
 
 console.log('== La tutora de 1º ESO A');

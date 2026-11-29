@@ -17,6 +17,7 @@
  */
 
 import { CARPETA_DRIVE_ID, ARCHIVO_DB_DRIVE, ES_ENTORNO_PRUEBAS, URL_APP } from '../config/entorno';
+import { SALIDAS_EN_EL_CENTRO, GUARDIAS_EN_EL_CENTRO } from '../../../config/modulosCentro';
 
 export const ADMIN_INICIAL = 'mgonruz857@g.educaand.es';
 
@@ -67,7 +68,9 @@ function restablecerClaveAdministrador() {
     borrarClaveAntigua(db, email);
     escribirDb(db);
   }
-  Logger.log('Contraseña de ' + email + ' restablecida. Fije una nueva en el próximo acceso a la app.');
+  var codigo = crearCodigoPrimerAcceso(email);
+  Logger.log('Contraseña de ' + email + ' restablecida. En el próximo acceso a la app escriba este código de primer acceso: ' +
+    codigo + ' (vale ' + DIAS_CODIGO + ' días) y una contraseña nueva.');
 }
 
 // ------------------------------------------------------------------ Paso desde la app de convivencia antigua
@@ -221,7 +224,7 @@ function diagnosticoDatos() {
  */
 function prepararPartesParaRevisar() {
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  esperarTurno(lock, 30000);
   try {
     var db = leerDbDeDrive();
     var activos = {};
@@ -360,7 +363,7 @@ function aplicarTextosRecuperados() {
   if (!fp) { Logger.log('Primero hay que ejecutar buscarTextosEnVersiones.'); return; }
   var progreso = JSON.parse(fp.getBlob().getDataAsString());
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  esperarTurno(lock, 30000);
   try {
     var db = leerDbDeDrive();
     var n = 0;
@@ -504,7 +507,7 @@ function restaurarCopiaDiaria() {
     return;
   }
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  esperarTurno(lock, 30000);
   try {
     var carpeta = carpetaCopias();
     var it = carpeta.getFilesByName(PREFIJO_COPIA + FECHA_COPIA_A_RESTAURAR + '.json');
@@ -593,7 +596,7 @@ function revisarVersionesDatos() {
  */
 function restaurarUltimaVersionValida() {
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  esperarTurno(lock, 30000);
   try {
     var f = archivoDb();
     if (!f) { Logger.log('No se encuentra el archivo de datos.'); return; }
@@ -956,6 +959,14 @@ function salida(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * Espera su turno para escribir (un solo turno para todo el servidor). Si hay demasiada cola, en lugar del
+ * error técnico de Google («Lock timeout») se devuelve un aviso claro; lo pendiente se reenvía solo.
+ */
+function esperarTurno(lock, ms) {
+  if (!lock.tryLock(ms)) fallo('OCUPADO', 'Hay mucha gente usando la intranet a la vez. Vuelva a intentarlo en unos segundos.');
+}
+
 function fallo(codigo, mensaje) {
   var e = new Error(mensaje);
   e.codigo = codigo;
@@ -1178,7 +1189,7 @@ function asegurarMigracion() {
   var props = propiedades();
   if (props.getProperty('MIGRACION_V2')) return;
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  esperarTurno(lock, 30000);
   try {
     if (props.getProperty('MIGRACION_V2')) return;
     var carpeta = DriveApp.getFolderById(CARPETA_ID);
@@ -1363,7 +1374,7 @@ function tieneClave(db, email) {
 
 function validarComplejidad(clave) {
   var c = String(clave || '');
-  if (c.length < 6) fallo('CLAVE_DEBIL', 'La contraseña debe tener al menos 6 caracteres.');
+  if (c.length < 8) fallo('CLAVE_DEBIL', 'La contraseña debe tener al menos 8 caracteres.');
   if (!/[A-Za-zÁÉÍÓÚáéíóúÑñÜü]/.test(c) || !/[0-9]/.test(c)) {
     fallo('CLAVE_DEBIL', 'La contraseña debe combinar letras y números (por ejemplo: infante26).');
   }
@@ -1492,7 +1503,7 @@ function panelLeer(req) {
 /** Panel: cambia los permisos de un docente. Siempre debe quedar al menos un administrador del panel. */
 function guardarPermisos(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  esperarTurno(lock, 20000);
   try {
     var db = leerDb(true);
     var s = sesionPanel(req, db);
@@ -1538,7 +1549,7 @@ function textoHora(min) {
  */
 function guardarHorarios(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  esperarTurno(lock, 20000);
   try {
     var db = leerDb(true);
     var s = sesionPanel(req, db);
@@ -1697,7 +1708,7 @@ function darDeBajaPorSustitucion(db, email) {
 
 function gestionarSustitucion(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  esperarTurno(lock, 20000);
   try {
     var db = leerDb(true);
     var s = sesionPanel(req, db);
@@ -1763,7 +1774,7 @@ function gestionarSustitucion(req) {
  */
 function resolverHorarioPendiente(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  esperarTurno(lock, 20000);
   try {
     var db = leerDb(true);
     var s = sesionPanel(req, db);
@@ -1858,7 +1869,7 @@ function nombreArchivoCurso(curso) { return 'Curso_' + String(curso).replace('/'
  */
 function cambiarCurso(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  esperarTurno(lock, 25000);
   try {
     var db = leerDb(true);
     var s = sesionPanel(req, db);
@@ -1984,10 +1995,14 @@ function modulosInstalados() {
   return m;
 }
 
+// Módulos abiertos al profesorado (en el centro, los mismos que la portada; en PRUEBAS, todos)
+var MODULOS_ACTIVOS = { salidas: __SALIDAS_ACTIVO__, guardias: __GUARDIAS_ACTIVO__ };
+
 function atenderModulo(req) {
   var m = modulosInstalados()[String(req.modulo || '')];
   if (!m) return { ok: false, codigo: 'SIN_MODULO', mensaje: 'El módulo ' + req.modulo + ' no está instalado en el servidor de la intranet.' };
   if (req.accion === 'logout') { cerrarSesion(req.token); return { ok: true }; }
+  if (!MODULOS_ACTIVOS[String(req.modulo)]) return { ok: false, codigo: 'MODULO_APAGADO', mensaje: 'Este apartado aún no está disponible en el centro.' };
   return m.atender(req, sesionModulo(req.token));
 }
 
@@ -2043,55 +2058,92 @@ function login(req) {
     fallo('BLOQUEADO', 'Demasiados intentos fallidos. Espere 15 minutos o pida a Jefatura que restablezca su contraseña.');
   }
 
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    // La copia en memoria (comprobada contra Drive) basta para comprobar la contraseña;
-    // el archivo solo se relee si hay que escribir en él (paso de una contraseña de la v1)
-    var db = leerDb();
-    var p = buscarProfesor(db, email);
-    // Si no aparece (o está de baja) en la copia en memoria, confirmarlo con el archivo antes de decir que no
-    if (!p || p.estado === 'INACTIVO') { db = leerDb(true); p = buscarProfesor(db, email); }
-    if (!p) fallo('NO_REGISTRADO', 'La cuenta "' + email + '" no figura en el claustro. Debe darla de alta Jefatura de Estudios.');
-    if (p.estado === 'INACTIVO') fallo('BAJA', 'La cuenta "' + email + '" está de baja en el centro.');
-    if (sustitucionDeTitular(db, email)) fallo('BAJA', 'La cuenta "' + email + '" está de baja temporal (hay un docente sustituyéndole).');
+  // Entrar no espera turno: solo lee (la copia en memoria, comprobada contra Drive). El turno solo hace
+  // falta para pasar una contraseña de la versión 1 al formato nuevo, que escribe en el archivo.
+  var db = leerDb();
+  var p = buscarProfesor(db, email);
+  // Si no aparece (o está de baja) en la copia en memoria, confirmarlo con el archivo antes de decir que no
+  if (!p || p.estado === 'INACTIVO') { db = leerDb(true); p = buscarProfesor(db, email); }
+  if (!p) fallo('NO_REGISTRADO', 'La cuenta "' + email + '" no figura en el claustro. Debe darla de alta Jefatura de Estudios.');
+  if (p.estado === 'INACTIVO') fallo('BAJA', 'La cuenta "' + email + '" está de baja en el centro.');
+  if (sustitucionDeTitular(db, email)) fallo('BAJA', 'La cuenta "' + email + '" está de baja temporal (hay un docente sustituyéndole).');
 
-    var guardada = claveGuardada(email);
-    var antigua = claveAntigua(db, email);
-    var primerAcceso = false;
+  var guardada = claveGuardada(email);
+  var antigua = claveAntigua(db, email);
+  var primerAcceso = false;
 
-    if (guardada) {
-      if (!claveCorrecta(email, clave, guardada)) return claveIncorrecta(email, intentos);
-    } else if (antigua) {
-      // Contraseña de la versión anterior: comprobar y convertir al formato nuevo
-      if (!claveAntiguaCorrecta(db, email, clave)) return claveIncorrecta(email, intentos);
+  if (guardada) {
+    if (!claveCorrecta(email, clave, guardada)) return claveIncorrecta(email, intentos);
+  } else if (antigua) {
+    // Contraseña de la versión anterior: comprobar y convertir al formato nuevo
+    if (!claveAntiguaCorrecta(db, email, clave)) return claveIncorrecta(email, intentos);
+    var lock = LockService.getScriptLock();
+    esperarTurno(lock, 20000);
+    try {
       fijarClave(email, clave);
       db = leerDb(true);
       borrarClaveAntigua(db, email);
       escribirDb(db);
-    } else {
-      // Primer acceso: el docente fija su contraseña
-      validarComplejidad(clave);
-      fijarClave(email, clave);
-      primerAcceso = true;
+    } finally {
+      lock.releaseLock();
     }
-
-    cache.remove('FALLOS_' + email);
-    // Los datos van en la misma respuesta: la app no tiene que hacer una segunda petición
-    return { ok: true, token: crearSesion(email), usuario: perfilPublico(p), admin: esAdmin(p), primerAcceso: primerAcceso,
-             data: datosParaApp(db, p) };
-  } finally {
-    lock.releaseLock();
+  } else {
+    // Primer acceso: el docente fija su contraseña con el código que le ha dado Jefatura (29/11/2026: sin código,
+    // cualquiera que supiera el correo de alguien que aún no ha entrado podía ponerle la contraseña)
+    var codigo = codigoPrimerAcceso(email);
+    if (!codigo) {
+      fallo('SIN_CODIGO', 'Para entrar por primera vez necesita el código de primer acceso. Pídalo a Jefatura de Estudios ' +
+        '(Panel del centro → Profesorado → Contraseña).');
+    }
+    if (String(req.codigo || '').replace(/\s+/g, '') !== codigo) {
+      if (!String(req.codigo || '').trim()) fallo('FALTA_CODIGO', 'Escriba el código de primer acceso que le ha dado Jefatura de Estudios.');
+      return claveIncorrecta(email, intentos, 'El código de primer acceso no es correcto.');
+    }
+    validarComplejidad(clave);
+    fijarClave(email, clave);
+    propiedades().deleteProperty('CODIGO_' + email);
+    primerAcceso = true;
   }
+
+  cache.remove('FALLOS_' + email);
+  // Los datos van en la misma respuesta: la app no tiene que hacer una segunda petición
+  return { ok: true, token: crearSesion(email), usuario: perfilPublico(p), admin: esAdmin(p), primerAcceso: primerAcceso,
+           data: datosParaApp(db, p) };
 }
 
-function claveIncorrecta(email, intentosPrevios) {
+// ------------------------------------------------------------------ Código de primer acceso
+
+var DIAS_CODIGO = 30;
+
+/** Código vigente para que un docente sin contraseña la fije ('' si no tiene o ha caducado). */
+function codigoPrimerAcceso(email) {
+  var r = propiedades().getProperty('CODIGO_' + norm(email));
+  if (!r) return '';
+  try {
+    var c = JSON.parse(r);
+    if (new Date().getTime() - new Date(c.fecha).getTime() > DIAS_CODIGO * 86400000) return '';
+    return String(c.codigo || '');
+  } catch (e) { return ''; }
+}
+
+/** Crea un código nuevo de 6 cifras (el anterior deja de valer). */
+function crearCodigoPrimerAcceso(email) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
+  var n = 0;
+  for (var i = 0; i < 6; i++) n = (n * 256 + (bytes[i] & 255)) % 1000000000;
+  var codigo = ('000000' + (n % 1000000)).slice(-6);
+  propiedades().setProperty('CODIGO_' + norm(email), JSON.stringify({ codigo: codigo, fecha: new Date().toISOString() }));
+  return codigo;
+}
+
+function claveIncorrecta(email, intentosPrevios, texto) {
   var n = intentosPrevios + 1;
   CacheService.getScriptCache().put('FALLOS_' + email, String(n), BLOQUEO_SEG);
   var quedan = MAX_INTENTOS - n;
+  texto = texto || 'Contraseña incorrecta.';
   fallo('CLAVE_INCORRECTA', quedan > 0
-    ? 'Contraseña incorrecta. Le quedan ' + quedan + ' intento(s).'
-    : 'Contraseña incorrecta. Cuenta bloqueada 15 minutos.');
+    ? texto + ' Le quedan ' + quedan + ' intento(s).'
+    : texto + ' Cuenta bloqueada 15 minutos.');
 }
 
 function cambiarClave(req) {
@@ -2103,12 +2155,15 @@ function cambiarClave(req) {
   }
   validarComplejidad(req.nueva);
   fijarClave(s.email, String(req.nueva));
-  return { ok: true };
+  // Las sesiones abiertas en otros equipos dejan de valer; este equipo sigue con una sesión nueva
+  invalidarSesiones(s.email);
+  cerrarSesion(req.token);
+  return { ok: true, token: crearSesion(s.email) };
 }
 
 function restablecerClave(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  esperarTurno(lock, 20000);
   try {
     return restablecerClaveBloqueado(req);
   } finally {
@@ -2121,6 +2176,7 @@ function restablecerClaveBloqueado(req) {
   var s = sesion(req.token, db);
   if (!s.admin) fallo('PROHIBIDO', 'Solo Jefatura o Convivencia pueden restablecer contraseñas.');
   var email = norm(req.email);
+  if (!buscarProfesor(db, email)) fallo('NO_REGISTRADO', 'Ese docente no está en el profesorado.');
   propiedades().deleteProperty('CLAVE_' + email);
   invalidarSesiones(email);
   CacheService.getScriptCache().remove('FALLOS_' + email);
@@ -2128,8 +2184,9 @@ function restablecerClaveBloqueado(req) {
     borrarClaveAntigua(db, email);
     escribirDb(db);
   }
-  registrarAuditoria(db, s.email, 'Docente/' + email, 'Contraseña restablecida: el docente fijará una nueva en su próximo acceso.');
-  return { ok: true };
+  var codigo = crearCodigoPrimerAcceso(email);
+  registrarAuditoria(db, s.email, 'Docente/' + email, 'Contraseña restablecida y código de primer acceso creado: el docente fijará una nueva en su próximo acceso.');
+  return { ok: true, codigo: codigo, dias: DIAS_CODIGO };
 }
 
 function estadoClaves(req) {
@@ -2167,6 +2224,16 @@ var CAMPOS_PARTE_AJENO = ['id_sancion', 'numero_expediente', 'timestamp', 'fecha
 function soloCampos(obj, campos) {
   var r = {};
   campos.forEach(function (c) { if (obj[c] !== undefined) r[c] = obj[c]; });
+  return r;
+}
+
+/** Campos en los que b difiere de a (sin contar el Aula PAC ni la hora de envío). */
+function soloCamposDistintos(a, b) {
+  var r = {};
+  Object.keys(b || {}).forEach(function (k) {
+    if (CAMPOS_PAC.indexOf(k) >= 0 || k === 'timestamp' || k === 'nombre_profesor') return;
+    if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) r[k] = true;
+  });
   return r;
 }
 
@@ -2262,7 +2329,7 @@ function unirTombstones(a, b) {
 
 function guardar(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  esperarTurno(lock, 25000);
   try {
     var db = leerDb(true);
     var s = sesion(req.token, db);
@@ -2442,14 +2509,45 @@ function actualizarPerfilPropio(r, entrada, s, avisos) {
     hash_integridad: '' });
 }
 
-/** Profesorado sin privilegios: solo sus partes, el estado del Aula PAC y su propio registro de auditoría. */
+// Lo que anota Jefatura en un parte: el autor nunca lo cambia (aunque su pantalla tenga una copia antigua)
+var CAMPOS_JEFATURA = ['estado_tramitacion', 'observaciones_tramitacion', 'fecha_comunicacion_familia', 'numero_expediente'];
+var MAX_TEXTO_PARTE = 20000;   // caracteres de un parte (los hechos de un parte normal ocupan unos cientos)
+
+/** Un parte está tramitado cuando Jefatura ha hecho algo con él: desde entonces solo lo cambia Jefatura (29/11/2026). */
+function parteTramitado(x) {
+  return !!x && ((x.estado_tramitacion && x.estado_tramitacion !== 'PENDIENTE_NOTIFICACION') ||
+    !!String(x.observaciones_tramitacion || '').trim() || !!x.fecha_comunicacion_familia);
+}
+
+/** Comprueba un parte que envía un docente. Devuelve el motivo si no es válido ('' si lo es). */
+function motivoParteNoValido(x, alumnosPorId) {
+  if (!alumnosPorId[x.id_alumno]) return 'el alumno o alumna no está en la lista del centro';
+  var p = Number(x.puntos_restados);
+  if (x.puntos_restados === undefined || x.puntos_restados === null || isNaN(p) || p < 0 || p > 10) return 'los puntos deben estar entre 0 y 10';
+  if (JSON.stringify(x).length > MAX_TEXTO_PARTE) return 'el texto es demasiado largo (máximo unas 15.000 letras)';
+  return '';
+}
+
+function anotarDocente(r, s, entidad, detalles) {
+  r.audit_logs.unshift({ id_log: 'log-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1e6),
+    timestamp: new Date().toISOString(), usuario_email: s.email, accion: 'ACTUALIZACION_SISTEMA',
+    entidad: entidad, detalles: detalles, hash_integridad: '' });
+}
+
+/**
+ * Profesorado sin privilegios: solo sus partes, el estado del Aula PAC y su propio registro de auditoría.
+ * Sus partes los puede corregir o borrar mientras Jefatura no los haya tramitado; nunca cambia lo que anota Jefatura.
+ */
 function fusionDocente(actual, entrada, s, avisos) {
   var r = actual;
-  actualizarPerfilPropio(r, entrada, s, avisos || []);
+  avisos = avisos || [];
+  actualizarPerfilPropio(r, entrada, s, avisos);
   var porId = {};
   r.sanciones.forEach(function (x, i) { if (x && x.id_sancion) porId[x.id_sancion] = i; });
   var yaBorradas = {};
   r.deleted_sanciones.forEach(function (id) { yaBorradas[id] = true; });
+  var alumnosPorId = {};
+  r.alumnos.forEach(function (a) { if (a && a.id_alumno) alumnosPorId[a.id_alumno] = true; });
 
   var cambios = listaCambios(entrada, 'sanciones');
   var nombrePropio = ((s.prof.nombre || '') + ' ' + (s.prof.apellidos || '')).trim();
@@ -2457,31 +2555,53 @@ function fusionDocente(actual, entrada, s, avisos) {
     if (!x || !x.id_sancion || yaBorradas[x.id_sancion]) return;
     var i = porId[x.id_sancion];
     if (i === undefined) {
-      // Parte nuevo: solo si lo firma el propio docente (y con su nombre real)
-      if (esAutor(x, s.prof)) {
-        if (nombrePropio) x.nombre_profesor = nombrePropio;
-        r.sanciones.push(x); porId[x.id_sancion] = r.sanciones.length - 1;
-      }
+      // Parte nuevo: solo si lo firma el propio docente (y con su nombre real), con datos válidos y sin tramitar
+      if (!esAutor(x, s.prof)) return;
+      var motivo = motivoParteNoValido(x, alumnosPorId);
+      if (motivo) { avisos.push('No se ha guardado un parte: ' + motivo + '.'); return; }
+      if (nombrePropio) x.nombre_profesor = nombrePropio;
+      x.puntos_restados = Number(x.puntos_restados);
+      x.estado_tramitacion = 'PENDIENTE_NOTIFICACION';
+      delete x.observaciones_tramitacion; delete x.fecha_comunicacion_familia;
+      r.sanciones.push(x); porId[x.id_sancion] = r.sanciones.length - 1;
       return;
     }
     // Un parte existente que este dispositivo no ha tocado no se modifica (evita deshacer cambios ajenos)
     if (cambios && !cambios[x.id_sancion]) return;
     var existente = r.sanciones[i];
     if (esAutor(existente, s.prof) && esAutor(x, s.prof)) {
+      if (parteTramitado(existente)) {
+        // Ya tramitado: el autor solo puede atender el Aula PAC, como cualquiera
+        if (existente.derivado_pac) CAMPOS_PAC.forEach(function (c) { if (x[c] !== undefined) existente[c] = x[c]; });
+        if (JSON.stringify(soloCamposDistintos(existente, x)) !== '{}') {
+          avisos.push('Jefatura ya ha tramitado ese parte: solo Jefatura puede modificarlo.');
+        }
+        return;
+      }
+      var motivo2 = motivoParteNoValido(x, alumnosPorId);
+      if (motivo2) { avisos.push('No se ha guardado el cambio del parte: ' + motivo2 + '.'); return; }
+      CAMPOS_JEFATURA.forEach(function (c) { if (existente[c] !== undefined) x[c] = existente[c]; else delete x[c]; });
       if (nombrePropio) x.nombre_profesor = nombrePropio;
-      r.sanciones[i] = x; // su propio parte: puede modificarlo
+      x.puntos_restados = Number(x.puntos_restados);
+      r.sanciones[i] = x; // su propio parte, aún sin tramitar: puede corregirlo
     } else if (existente.derivado_pac) {
       CAMPOS_PAC.forEach(function (c) { if (x[c] !== undefined) existente[c] = x[c]; });
     }
   });
 
-  // Borrados: solo de sus propios partes
+  // Borrados: solo de sus propios partes y mientras no estén tramitados; queda anotado quién lo borró
   (entrada.deleted_sanciones || []).forEach(function (id) {
     var i = porId[id];
-    if (i !== undefined && esAutor(r.sanciones[i], s.prof) && !yaBorradas[id]) {
-      r.deleted_sanciones.push(id);
-      yaBorradas[id] = true;
+    if (i === undefined || yaBorradas[id] || !esAutor(r.sanciones[i], s.prof)) return;
+    if (parteTramitado(r.sanciones[i])) {
+      avisos.push('Jefatura ya ha tramitado ese parte: solo Jefatura puede borrarlo.');
+      return;
     }
+    r.deleted_sanciones.push(id);
+    yaBorradas[id] = true;
+    var b = r.sanciones[i];
+    anotarDocente(r, s, 'Parte/' + id, 'Parte borrado por su autor/a (' + (b.fecha || '') + ', alumno ' + (b.id_alumno || '') + ', ' +
+      (b.puntos_restados || 0) + ' puntos).');
   });
   r.sanciones = r.sanciones.filter(function (x) { return x && !yaBorradas[x.id_sancion]; });
 
@@ -2504,5 +2624,7 @@ export function generarServidorAppsScript(): string {
     .split('__ENTORNO__').join(ES_ENTORNO_PRUEBAS ? 'PRUEBAS (datos ficticios)' : 'PRODUCCIÓN')
     .split('__PERMITIR_BD_NUEVA__').join(ES_ENTORNO_PRUEBAS ? 'true' : 'false')
     .split('__ES_PRUEBAS__').join(ES_ENTORNO_PRUEBAS ? 'true' : 'false')
+    .split('__SALIDAS_ACTIVO__').join(ES_ENTORNO_PRUEBAS || SALIDAS_EN_EL_CENTRO ? 'true' : 'false')
+    .split('__GUARDIAS_ACTIVO__').join(ES_ENTORNO_PRUEBAS || GUARDIAS_EN_EL_CENTRO ? 'true' : 'false')
     .split('__URL_APP__').join(URL_APP);
 }

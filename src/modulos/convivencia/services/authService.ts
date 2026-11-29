@@ -241,12 +241,12 @@ export class AuthService {
 
   /**
    * Valida la complejidad mínima de la contraseña (la vuelve a comprobar el servidor):
-   * al menos 6 caracteres combinando letras y números.
+   * al menos 8 caracteres combinando letras y números.
    */
   static validatePasswordComplexity(password: string): { valid: boolean; error?: string } {
     const p = (password || '').trim();
-    if (p.length < 6) {
-      return { valid: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
+    if (p.length < 8) {
+      return { valid: false, error: 'La contraseña debe tener al menos 8 caracteres.' };
     }
     const hasLetter = /[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]/.test(p);
     const hasNumber = /[0-9]/.test(p);
@@ -263,8 +263,9 @@ export class AuthService {
   static async login(
     emailInput: string,
     passwordInput: string,
-    isShared: boolean = true
-  ): Promise<{ success: boolean; user?: Profesor; error?: string; primerAcceso?: boolean }> {
+    isShared: boolean = true,
+    codigo: string = ''
+  ): Promise<{ success: boolean; user?: Profesor; error?: string; primerAcceso?: boolean; codigoError?: string }> {
     const email = emailInput.trim().toLowerCase();
     if (!this.esCorreoCorporativo(email)) {
       return { success: false, error: 'El correo debe pertenecer al dominio corporativo @g.educaand.es de la Junta de Andalucía.' };
@@ -273,9 +274,9 @@ export class AuthService {
     if (!clave) {
       return { success: false, error: 'Por favor, introduzca su contraseña de acceso.' };
     }
-    const r = await llamarApi('login', { email, clave }, 60000);
+    const r = await llamarApi('login', { email, clave, codigo: codigo.trim() }, 60000);
     if (!r.ok || !r.token || !r.usuario) {
-      return { success: false, error: r.error || 'No se ha podido iniciar sesión.' };
+      return { success: false, error: r.error || 'No se ha podido iniciar sesión.', codigoError: r.codigo };
     }
     const user = r.usuario as Profesor;
     guardarDatosIniciales(r.data);
@@ -289,6 +290,8 @@ export class AuthService {
     const complejidad = this.validatePasswordComplexity(nueva);
     if (!complejidad.valid) return { success: false, error: complejidad.error };
     const r = await llamarApi('cambiarClave', { token: this.getToken(), actual: actual.trim(), nueva: nueva.trim() });
+    // El servidor cierra las sesiones de otros equipos y da una nueva a este
+    if (r.ok && r.token) this.guardarToken(r.token, !localStorage.getItem(TOKEN_KEY));
     return r.ok ? { success: true } : { success: false, error: r.error };
   }
 
@@ -296,9 +299,9 @@ export class AuthService {
    * Restablece la contraseña de un docente (solo Jefatura/Convivencia).
    * El docente fijará una nueva, escribiéndola dos veces, en su próximo acceso.
    */
-  static async restablecerClave(email: string): Promise<{ success: boolean; error?: string }> {
+  static async restablecerClave(email: string): Promise<{ success: boolean; error?: string; codigo?: string; dias?: number }> {
     const r = await llamarApi('restablecerClave', { token: this.getToken(), email: email.trim().toLowerCase() });
-    return r.ok ? { success: true } : { success: false, error: r.error };
+    return r.ok ? { success: true, codigo: r.codigo, dias: r.dias } : { success: false, error: r.error };
   }
 
   /** Qué docentes han activado ya su cuenta (tienen contraseña). Solo Jefatura/Convivencia. */

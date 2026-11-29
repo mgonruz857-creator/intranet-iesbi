@@ -625,7 +625,7 @@ El Amrani Youssef,4º ESO D`;
       setClavesActivadas((prev) => (prev ? { ...prev, [profesorParaGestionarClave.email.toLowerCase().trim()]: false } : prev));
       setClaveModalFeedback({
         type: 'success',
-        text: `Contraseña restablecida para ${profesorParaGestionarClave.nombre} ${profesorParaGestionarClave.apellidos}. En su próximo acceso escribirá dos veces una nueva contraseña.`
+        text: `Código de primer acceso de ${profesorParaGestionarClave.nombre} ${profesorParaGestionarClave.apellidos}: ${res.codigo || '(no recibido)'}. Déselo en persona: al entrar lo escribirá junto con una contraseña nueva. Vale ${res.dias || 30} días y solo sirve una vez; si se pierde, pulse de nuevo el botón para crear otro.`
       });
     } else {
       setClaveModalFeedback({
@@ -1198,7 +1198,7 @@ El Amrani Youssef,4º ESO D`;
                                   ✓ Cuenta activada
                                 </div>
                               ) : (
-                                <div className="text-[10px] text-amber-700 font-semibold mt-0.5" title="Aún no ha entrado nunca: fijará su contraseña en el primer acceso">
+                                <div className="text-[10px] text-amber-700 font-semibold mt-0.5" title="Aún no ha entrado nunca: necesita el código de primer acceso (botón Contraseña)">
                                   Pendiente de primer acceso
                                 </div>
                               )
@@ -1687,10 +1687,10 @@ El Amrani Youssef,4º ESO D`;
                   <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2.5">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
                       <RefreshCw className="w-4 h-4 text-amber-700" />
-                      <span>Opción 1: Restablecer para que el docente cree una nueva contraseña</span>
+                      <span>Código de primer acceso</span>
                     </div>
                     <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Borra la contraseña registrada actual. La próxima vez que este docente ingrese su correo en la pantalla de bienvenida, el sistema le solicitará definir y confirmar libremente su nueva clave de acceso.
+                      Crea un código de 6 cifras para que el docente elija su contraseña al entrar (también si la ha olvidado). Si ya tenía contraseña, deja de valer y se cierran sus sesiones abiertas. Entréguele el código en persona.
                     </p>
                     <button
                       type="button"
@@ -1698,7 +1698,7 @@ El Amrani Youssef,4º ESO D`;
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer shadow-xs"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
-                      <span>Restablecer y solicitar nueva contraseña en próximo acceso</span>
+                      <span>{clavesActivadas?.[profesorParaGestionarClave.email.toLowerCase().trim()] ? 'Restablecer contraseña y crear código' : 'Crear código de primer acceso'}</span>
                     </button>
                   </div>
 

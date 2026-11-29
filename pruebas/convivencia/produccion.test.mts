@@ -199,7 +199,7 @@ const tokens: string[] = [];
 const extra = JSON.parse(srv.archivos['DB']);
 for (let i = 0; i < 30; i++) extra.profesores.push({ id_profesor: 'prof-m' + i, email: `m${i}@g.educaand.es`, nombre: 'M' + i, apellidos: 'X', rol: 'ROLE_DOCENTE', estado: 'ACTIVO' });
 srv.tocarExterno(extra);
-for (let i = 0; i < 30; i++) tokens.push(login(`m${i}@g.educaand.es`, 'clave' + i + 'x').token);
+for (let i = 0; i < 30; i++) tokens.push(login(`m${i}@g.educaand.es`, 'clave' + i + 'xyz').token);
 const vistas = tokens.map(t => JSON.parse(JSON.stringify(srv.post({ accion: 'leer', token: t }).data)));
 vistas.forEach((v, i) => { v.sanciones.push({ id_sancion: 'masivo-' + i, id_alumno: 'al-1', id_profesor: 'prof-m' + i, puntos_restados: 1, fecha: '2026-10-09' }); v.cambios = { sanciones: ['masivo-' + i] }; });
 vistas.forEach((v, i) => srv.post({ accion: 'guardar', token: tokens[i], data: v }));
