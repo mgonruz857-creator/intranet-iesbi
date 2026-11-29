@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, BellRing, CalendarDays, Clock, LogOut, UserMinus } from 'lucide-react';
+import { AlertTriangle, BarChart3, BellRing, CalendarDays, Clock, LogOut, UserMinus } from 'lucide-react';
 import Dia from './components/Dia';
 import Ausencias from './components/Ausencias';
 import Recuento from './components/Recuento';
@@ -28,6 +28,7 @@ export default function App() {
   const [vista, setVista] = useState<Vista>('dia');
   const [aviso, setAviso] = useState<AvisoDatos | null>(null);
   const [misGuardias, setMisGuardias] = useState<Guardia[]>([]);
+  const [sinCubrirHoy, setSinCubrirHoy] = useState(0); // solo Jefatura/Dirección
   const [reloj, setReloj] = useState(0); // cambia al simular otro día y hora (solo PRUEBAS)
 
   // Al entrar: las guardias que tiene asignadas hoy
@@ -35,6 +36,9 @@ export default function App() {
     if (!usuario) { setMisGuardias([]); return; }
     let vigente = true;
     llamarApi<{ guardias: Guardia[] }>('misGuardias').then((r) => { if (vigente && r.ok) setMisGuardias(r.guardias || []); });
+    if (usuario.jefatura) {
+      llamarApi<{ guardias: Guardia[] }>('dia').then((r) => { if (vigente && r.ok) setSinCubrirHoy((r.guardias || []).filter((g) => !g.asignada).length); });
+    } else setSinCubrirHoy(0);
     return () => { vigente = false; };
   }, [usuario, vista, reloj]);
 
@@ -153,6 +157,15 @@ export default function App() {
           </header>
           <main className="max-w-6xl mx-auto px-4 py-4 print:max-w-none print:p-0">
             <div className="print:hidden mb-4 empty:hidden"><RelojPruebas llamar={llamarApi} alCambiar={() => setReloj((n) => n + 1)} /></div>
+            {sinCubrirHoy > 0 && vista !== 'dia' && (
+              <div role="alert" className="print:hidden mb-4 rounded-2xl border border-red-300 bg-red-50 p-3 text-red-900 text-sm">
+                <div className="flex items-center gap-2 font-bold">
+                  <AlertTriangle className="w-5 h-5 text-red-700" />
+                  {sinCubrirHoy === 1 ? 'Hoy hay 1 grupo sin cubrir' : `Hoy hay ${sinCubrirHoy} grupos sin cubrir`}: faltan docentes de guardia
+                </div>
+                <button onClick={() => setVista('dia')} className="mt-1 font-semibold text-sky-800 hover:underline">Asignarlos a mano en «Día»</button>
+              </div>
+            )}
             {misGuardias.length > 0 && (
               <div role="status" className="print:hidden mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
                 <div className="flex items-center gap-2 font-bold text-sm">
