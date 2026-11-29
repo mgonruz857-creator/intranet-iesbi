@@ -15,6 +15,13 @@ export default function Dia({ usuario, avisar }: Props) {
   const [guardias, setGuardias] = useState<Guardia[] | null>(null);
   const [cuadrante, setCuadrante] = useState<FranjaCuadrante[]>([]);
   const [soloMias, setSoloMias] = useState(false);
+  const [profesorado, setProfesorado] = useState<{ email: string; nombre: string }[]>([]);
+
+  // Jefatura/Dirección: lista del claustro para poder asignar a quien no está de guardia si hace falta
+  useEffect(() => {
+    if (!usuario.jefatura) return;
+    llamarApi<{ profesorado: { email: string; nombre: string }[] }>('profesorado').then((r) => { if (r.ok) setProfesorado(r.profesorado); });
+  }, [usuario.jefatura]);
 
   const cargar = useCallback(async () => {
     const r = await llamarApi<{ guardias: Guardia[]; cuadrante: FranjaCuadrante[] }>('dia', { fecha });
@@ -39,7 +46,9 @@ export default function Dia({ usuario, avisar }: Props) {
 
   return (
     <>
-    {usuario.jefatura && guardias && <ParteDia fecha={fecha} guardias={guardias} cuadrante={cuadrante} />}
+    {usuario.jefatura && guardias && (faltan.length
+      ? <p className="hidden print:block text-black">El parte no se puede imprimir: quedan grupos sin cubrir. Asígnelos antes en la intranet.</p>
+      : <ParteDia fecha={fecha} guardias={guardias} cuadrante={cuadrante} />)}
     <div className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => setFecha(sumarDias(fecha, -1))} className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50" aria-label="Día anterior">
@@ -61,7 +70,8 @@ export default function Dia({ usuario, avisar }: Props) {
           <RefreshCw className="w-4 h-4" />
         </button>
         {usuario.jefatura && (
-          <button onClick={() => window.print()} disabled={!guardias}
+          <button onClick={() => window.print()} disabled={!guardias || faltan.length > 0}
+            title={faltan.length ? 'Asigne antes los grupos sin cubrir' : undefined}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-700 text-white text-xs font-semibold hover:bg-sky-800 disabled:opacity-50">
             <Printer className="w-4 h-4" /> Imprimir parte del día
           </button>
@@ -80,6 +90,7 @@ export default function Dia({ usuario, avisar }: Props) {
               </li>
             ))}
           </ul>
+          <p className="text-xs font-semibold">El parte del día no se puede imprimir hasta que todos los grupos estén cubiertos.</p>
           <p className="text-xs">Asigne a un docente más de un grupo: pulse «Tarea» en la guardia sin cubrir y elija quién la cubre en «Cambiar quién la cubre» (se indica quién cubre ya otro grupo a esa hora).</p>
         </div>
       )}
@@ -95,7 +106,7 @@ export default function Dia({ usuario, avisar }: Props) {
           <p className="p-4 text-sm text-slate-500">{!todas || soloMias ? 'No tiene guardias asignadas este día.' : 'No hay ausencias registradas este día.'}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {lista.map((g) => <FilaGuardia key={g.id} g={g} todasDelDia={guardias || []} usuario={usuario} cuadrante={cuadrante} avisar={avisar} alCambiar={cargar} />)}
+            {lista.map((g) => <FilaGuardia key={g.id} g={g} todasDelDia={guardias || []} profesorado={profesorado} usuario={usuario} cuadrante={cuadrante} avisar={avisar} alCambiar={cargar} />)}
           </ul>
         )}
       </section>
@@ -197,9 +208,9 @@ function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Gua
   );
 }
 
-interface FilaProps { g: Guardia; todasDelDia: Guardia[]; usuario: UsuarioGuardias; cuadrante: FranjaCuadrante[]; avisar: Avisar; alCambiar: () => void }
+interface FilaProps { g: Guardia; todasDelDia: Guardia[]; profesorado: { email: string; nombre: string }[]; usuario: UsuarioGuardias; cuadrante: FranjaCuadrante[]; avisar: Avisar; alCambiar: () => void }
 
-function FilaGuardia({ g, todasDelDia, usuario, cuadrante, avisar, alCambiar }: FilaProps) {
+function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, alCambiar }: FilaProps) {
   const [abierta, setAbierta] = useState(false);
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
@@ -278,11 +289,18 @@ function FilaGuardia({ g, todasDelDia, usuario, cuadrante, avisar, alCambiar }: 
               <select value={g.asignada} disabled={ocupado} onChange={(e) => accion('asignar', { email: e.target.value }, 'Guardia reasignada.')}
                 className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
                 <option value="">Sin cubrir</option>
-                {deGuardia.map((d) => {
-                  const otra = todasDelDia.find((o) => o.id !== g.id && o.asignada === d.email && o.desde < g.hasta && g.desde < o.hasta);
-                  return <option key={d.email} value={d.email}>{d.nombre} {otra ? `(ya cubre ${etiquetaGrupo(otra.grupo)})` : '(de guardia, libre)'}</option>;
-                })}
-                {g.asignada && !deGuardia.some((d) => d.email === g.asignada) && <option value={g.asignada}>{g.asignadaNombre}</option>}
+                <optgroup label="De guardia a esa hora">
+                  {deGuardia.map((d) => {
+                    const otra = todasDelDia.find((o) => o.id !== g.id && o.asignada === d.email && o.desde < g.hasta && g.desde < o.hasta);
+                    return <option key={d.email} value={d.email}>{d.nombre} {otra ? `(ya cubre ${etiquetaGrupo(otra.grupo)})` : '(libre)'}</option>;
+                  })}
+                </optgroup>
+                {profesorado.length > 0 && (
+                  <optgroup label="Otro docente">
+                    {profesorado.filter((d) => !deGuardia.some((x) => x.email === d.email)).map((d) => <option key={d.email} value={d.email}>{d.nombre}</option>)}
+                  </optgroup>
+                )}
+                {g.asignada && !deGuardia.some((d) => d.email === g.asignada) && !profesorado.some((d) => d.email === g.asignada) && <option value={g.asignada}>{g.asignadaNombre}</option>}
               </select>
             </label>
           )}

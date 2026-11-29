@@ -34,6 +34,8 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
   ("Hoy hay N grupos sin cubrir"), recuadro en "Día" por hora (cuántos grupos sin profesor, cuántos de guardia y qué
   grupos quedan), aviso al registrar una ausencia que deja horas sin cubrir, y en "Cambiar quién la cubre" se indica
   quién está libre y quién "ya cubre" otro grupo a esa hora. Asignar a mano sí permite dar dos grupos a un docente.
+  El parte del día no se puede imprimir mientras quede un grupo sin cubrir (botón desactivado y, si se imprime con el
+  navegador, sale solo un aviso). Si no hay nadie de guardia, se puede asignar a "Otro docente" del claustro.
 - **Privacidad de la cobertura (20/11/2026):** el docente que registra su ausencia no sabe quién cubre sus horas ni si
   alguna ha quedado sin cubrir (ni al registrarla, ni en "Mis ausencias", ni en el día: ve "Su ausencia"). Solo
   Jefatura/Dirección lo ve. Lo controla el servidor (`registrarAusencia_` y `vistaGuardia_`, marca `propia`).
