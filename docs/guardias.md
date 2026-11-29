@@ -22,6 +22,13 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
 - **Registro:** quien cubre (o Jefatura) la marca como hecha y anota incidencias.
 - **Recuento:** guardias por docente desde el 1 de septiembre (empieza de cero cada curso).
 - **Guardias de recreo:** solo se ven en el cuadrante del día; no se asignan.
+- **Cada docente ve solo lo suyo (1.6.0, 29/11/2026, petición de Miguel Ángel):** en "Día" un docente ve solo las
+  guardias que le tocan, las horas de su propia ausencia ("Su ausencia") y las que hayan quedado sin cubrir en una hora
+  en la que él está de guardia (para poder cogerlas). Del cuadrante solo ve sus franjas de guardia (también la de
+  recreo) con los compañeros que comparten esa franja. Jefatura/Dirección sigue viéndolo todo e imprime el parte diario
+  para la sala de profesores. Lo filtra el servidor (`dia_`); la web filtra también por si el servidor es anterior.
+  La vista se recarga sola cada minuto, así que si a media mañana alguien comunica o amplía una ausencia, la guardia
+  nueva aparece sin hacer nada.
 - **Privacidad de la cobertura (20/11/2026):** el docente que registra su ausencia no sabe quién cubre sus horas ni si
   alguna ha quedado sin cubrir (ni al registrarla, ni en "Mis ausencias", ni en el día: ve "Su ausencia"). Solo
   Jefatura/Dirección lo ve. Lo controla el servidor (`registrarAusencia_` y `vistaGuardia_`, marca `propia`).

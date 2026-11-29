@@ -91,13 +91,20 @@ ok('no se puede registrar dos veces la misma hora', !r.ok && r.codigo === 'ERROR
 r = pedir({ accion: 'registrarAusencia', token: tAna, fecha: LUNES, horas: [] });
 ok('hace falta al menos una hora', !r.ok && r.codigo === 'ERROR_SIN_HORAS');
 
-let dia = pedir({ accion: 'dia', token: tCarlos, fecha: LUNES });
+let dia = pedir({ accion: 'dia', token: tJefa, fecha: LUNES });
 const g1 = dia.guardias.find((g: any) => g.desde === '08:30'), g2 = dia.guardias.find((g: any) => g.desde === '09:30');
 ok('1ª hora: a quien menos lleva (empate → Bea)', g1 && g1.asignada === BEA, JSON.stringify(dia.guardias.map((g: any) => [g.desde, g.asignada])));
 ok('2ª hora: la única de guardia (Bea)', g2 && g2.asignada === BEA);
-ok('los demás no ven el motivo', g1 && g1.motivo === undefined && g1.ausente === 'Ap1, Np1');
-ok('...pero sí la tarea, el grupo y el aula', g1.tarea.startsWith('Ejercicios') && g1.grupo === '1ESO_A' && g1.aula === 'A12' && g1.archivo === 'tarea.pdf');
-ok('Jefatura ve el motivo', pedir({ accion: 'dia', token: tJefa, fecha: LUNES }).guardias[0].motivo === 'Cita médica');
+const g1Bea = pedir({ accion: 'dia', token: tBea, fecha: LUNES }).guardias.find((g: any) => g.id === g1.id);
+ok('quien cubre no ve el motivo', g1Bea && g1Bea.motivo === undefined && g1Bea.ausente === 'Ap1, Np1' && g1Bea.mia === true);
+ok('...pero sí la tarea, el grupo y el aula', g1Bea.tarea.startsWith('Ejercicios') && g1Bea.grupo === '1ESO_A' && g1Bea.aula === 'A12' && g1Bea.archivo === 'tarea.pdf');
+ok('Jefatura ve el motivo', g1.motivo === 'Cita médica');
+const diaCarlos = pedir({ accion: 'dia', token: tCarlos, fecha: LUNES });
+ok('un docente sin guardias asignadas no ve las de los demás', diaCarlos.ok && diaCarlos.guardias.length === 0, JSON.stringify(diaCarlos.guardias));
+ok('...y del cuadrante solo sus franjas de guardia',
+  diaCarlos.cuadrante.length > 0 && diaCarlos.cuadrante.every((f: any) => f.docentes.some((d: any) => d.email === CARLOS)), JSON.stringify(diaCarlos.cuadrante));
+const diaEva = pedir({ accion: 'dia', token: tEva, fecha: LUNES });
+ok('un docente sin horas de guardia ese día no ve el cuadrante', diaEva.ok && !diaEva.guardias.length && !diaEva.cuadrante.length);
 const misAus = pedir({ accion: 'misAusencias', token: tAna }).ausencias[0];
 ok('el docente ausente ve su motivo', misAus.motivo === 'Cita médica');
 ok('...pero no quién cubre sus horas ni su estado', misAus.horas.every((h: any) => h.propia && !h.asignada && !h.asignadaNombre && !h.estado),
@@ -136,6 +143,9 @@ r = pedir({ accion: 'asignar', token: tCarlos, id: g2.id, email: '' });
 ok('solo Jefatura cambia la asignación', !r.ok && r.codigo === 'ERROR_SIN_PERMISO');
 r = pedir({ accion: 'asignar', token: tJefa, id: g2.id, email: '' });
 ok('Jefatura la deja sin cubrir', r.ok);
+ok('el docente de guardia a esa hora ve la que ha quedado sin cubrir (para cogerla)',
+  pedir({ accion: 'dia', token: tBea, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id && !g.asignada));
+ok('...quien no está de guardia a esa hora, no', !pedir({ accion: 'dia', token: tDani, fecha: LUNES }).guardias.some((g: any) => g.id === g2.id));
 r = pedir({ accion: 'coger', token: tDani, id: g2.id });
 ok('quien no está de guardia a esa hora no puede cogerla', !r.ok && r.codigo === 'ERROR_NO_ES_DE_GUARDIA');
 r = pedir({ accion: 'coger', token: tBea, id: g2.id });

@@ -6,7 +6,10 @@ import { descargarBase64, fechaLarga, hoyTexto, sumarDias, type Avisar, type Fra
 
 interface Props { usuario: UsuarioGuardias; avisar: Avisar }
 
-/** Pantalla del día: guardias por hora (ausente, grupo, aula, tarea, quién cubre) y cuadrante de guardia. */
+/**
+ * Pantalla del día. Jefatura/Dirección: todas las guardias por hora (ausente, grupo, aula, tarea, quién cubre), el
+ * cuadrante completo y el parte para imprimir. Un docente: solo lo suyo (el servidor ya no le envía lo demás).
+ */
 export default function Dia({ usuario, avisar }: Props) {
   const [fecha, setFecha] = useState(hoyTexto);
   const [guardias, setGuardias] = useState<Guardia[] | null>(null);
@@ -16,9 +19,12 @@ export default function Dia({ usuario, avisar }: Props) {
   const cargar = useCallback(async () => {
     const r = await llamarApi<{ guardias: Guardia[]; cuadrante: FranjaCuadrante[] }>('dia', { fecha });
     if (!r.ok) { avisar(r.mensaje || 'No se ha podido cargar el día.', true); setGuardias([]); return; }
-    setGuardias(r.guardias);
-    setCuadrante(r.cuadrante);
-  }, [fecha, avisar]);
+    // El servidor (Guardias 1.6.0) ya solo envía lo suyo a un docente; se filtra también aquí por si aún no está al día
+    const cuad = usuario.jefatura ? r.cuadrante : r.cuadrante.filter((f) => f.docentes.some((d) => d.email === usuario.email));
+    const deGuardiaA = (g: Guardia) => cuad.some((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta);
+    setGuardias(usuario.jefatura ? r.guardias : r.guardias.filter((g) => g.mia || g.propia || (!g.asignada && deGuardiaA(g))));
+    setCuadrante(cuad);
+  }, [fecha, avisar, usuario.jefatura, usuario.email]);
 
   useEffect(() => {
     setGuardias(null);
@@ -27,7 +33,8 @@ export default function Dia({ usuario, avisar }: Props) {
     return () => clearInterval(t);
   }, [cargar]);
 
-  const lista = (guardias || []).filter((g) => !soloMias || g.mia);
+  const todas = usuario.jefatura;
+  const lista = (guardias || []).filter((g) => !todas || !soloMias || g.mia);
   const sinCubrir = (guardias || []).filter((g) => !g.asignada && !g.propia).length;
 
   return (
@@ -45,10 +52,12 @@ export default function Dia({ usuario, avisar }: Props) {
         </button>
         <span className="text-sm font-semibold text-slate-700 capitalize">{fechaLarga(fecha)}</span>
         {fecha !== hoyTexto() && <button onClick={() => setFecha(hoyTexto())} className="text-xs font-semibold text-sky-700 hover:underline">Hoy</button>}
-        <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
-          <input type="checkbox" className="w-5 h-5 accent-sky-700" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} /> Solo las mías
-        </label>
-        <button onClick={cargar} className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50" aria-label="Actualizar">
+        {todas && (
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
+            <input type="checkbox" className="w-5 h-5 accent-sky-700" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} /> Solo las mías
+          </label>
+        )}
+        <button onClick={cargar} className={(todas ? '' : 'ml-auto ') + 'p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50'} aria-label="Actualizar">
           <RefreshCw className="w-4 h-4" />
         </button>
         {usuario.jefatura && (
@@ -66,11 +75,14 @@ export default function Dia({ usuario, avisar }: Props) {
       )}
 
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <h2 className="text-sm font-bold px-4 pt-4">Guardias del día</h2>
+        <h2 className="text-sm font-bold px-4 pt-4">{todas ? 'Guardias del día' : 'Sus guardias del día'}</h2>
+        {!todas && (
+          <p className="px-4 pt-1 text-xs text-slate-500">Se actualiza sola si alguien comunica una ausencia o cambia la que ya había.</p>
+        )}
         {guardias === null ? (
           <p className="p-4 text-sm text-slate-500">Cargando…</p>
         ) : !lista.length ? (
-          <p className="p-4 text-sm text-slate-500">{soloMias ? 'No tiene guardias asignadas este día.' : 'No hay ausencias registradas este día.'}</p>
+          <p className="p-4 text-sm text-slate-500">{!todas || soloMias ? 'No tiene guardias asignadas este día.' : 'No hay ausencias registradas este día.'}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {lista.map((g) => <FilaGuardia key={g.id} g={g} usuario={usuario} cuadrante={cuadrante} avisar={avisar} alCambiar={cargar} />)}
@@ -79,15 +91,19 @@ export default function Dia({ usuario, avisar }: Props) {
       </section>
 
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-        <h2 className="text-sm font-bold">Profesorado de guardia</h2>
+        <h2 className="text-sm font-bold">{todas ? 'Profesorado de guardia' : 'Sus horas de guardia'}</h2>
         {!cuadrante.length ? (
-          <p className="text-sm text-slate-500">No hay horas de guardia en el horario de este día (se cargan desde el PDF de Séneca en el Panel del centro).</p>
+          <p className="text-sm text-slate-500">{todas
+            ? 'No hay horas de guardia en el horario de este día (se cargan desde el PDF de Séneca en el Panel del centro).'
+            : 'No tiene horas de guardia este día según su horario.'}</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {cuadrante.map((f) => (
               <div key={f.desde + f.hasta} className={'rounded-xl border p-3 text-sm ' + (f.recreo ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200')}>
                 <div className="font-semibold tabular-nums">{f.desde}–{f.hasta}{f.recreo && <span className="ml-1.5 text-xs text-amber-800">Recreo</span>}</div>
-                <div className="text-xs text-slate-600 mt-1">{f.docentes.map((d) => d.nombre).join(' · ')}</div>
+                <div className="text-xs text-slate-600 mt-1">{todas
+                  ? f.docentes.map((d) => d.nombre).join(' · ')
+                  : (() => { const otros = f.docentes.filter((d) => d.email !== usuario.email); return otros.length ? 'Con ' + otros.map((d) => d.nombre).join(' · ') : 'Usted solo'; })()}</div>
               </div>
             ))}
           </div>

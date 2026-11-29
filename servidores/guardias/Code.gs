@@ -37,7 +37,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -460,17 +460,26 @@ function misAusencias_(u, req, ahora) {
 
 // ───────────────────────── Vista del día ─────────────────────────
 
-/** Guardias del día por hora, y el cuadrante (quién está de guardia en cada franja, también en el recreo). */
+/**
+ * Guardias del día por hora, y el cuadrante (quién está de guardia en cada franja, también en el recreo).
+ * Jefatura/Dirección lo ve todo (para el parte diario que se cuelga en la sala de profesores). Un docente solo ve
+ * lo suyo (29/11/2026): las guardias que le tocan, las horas de su propia ausencia, las que han quedado sin cubrir
+ * en una hora en la que él está de guardia (para poder cogerlas) y, del cuadrante, solo sus franjas de guardia.
+ */
 function dia_(u, req, ahora) {
   var fecha = req.fecha ? validarFecha_(req.fecha, true) : fechaTexto_(ahora);
   var prof = profesorado_();
   var ausencias = {};
   filas_(HOJA_AUSENCIAS).forEach(function (a) { if (a[A.estado] === 'ACTIVA') ausencias[a[A.id]] = a; });
-  var guardias = filas_(HOJA_GUARDIAS).filter(function (g) { return g[G.fecha] === fecha && g[G.estado] !== 'ANULADA' && ausencias[g[G.ausencia]]; })
-    .map(function (g) { return vistaGuardia_(g, prof, u, ausencias[g[G.ausencia]]); });
+  var dia = diaSemana_(fecha);
+  var guardias = filas_(HOJA_GUARDIAS).filter(function (g) {
+    var aus = ausencias[g[G.ausencia]];
+    if (g[G.fecha] !== fecha || g[G.estado] === 'ANULADA' || !aus) return false;
+    if (u.jefatura || g[G.asignada] === u.email || aus[A.email] === u.email) return true;
+    return !g[G.asignada] && deGuardia_(u.email, dia, minutos_(g[G.desde]), minutos_(g[G.hasta]));
+  }).map(function (g) { return vistaGuardia_(g, prof, u, ausencias[g[G.ausencia]]); });
   guardias.sort(function (a, b) { return a.desde.localeCompare(b.desde) || a.ausente.localeCompare(b.ausente, 'es'); });
 
-  var dia = diaSemana_(fecha);
   var franjas = {};
   var horario = central_().horario;
   Object.keys(horario).forEach(function (e) {
@@ -482,7 +491,9 @@ function dia_(u, req, ahora) {
         .docentes.push({ email: e, nombre: prof[e].nombre });
     });
   });
-  var cuadrante = Object.keys(franjas).map(function (k) { return franjas[k]; });
+  var cuadrante = Object.keys(franjas).map(function (k) { return franjas[k]; }).filter(function (f) {
+    return u.jefatura || f.docentes.some(function (d) { return d.email === u.email; });
+  });
   cuadrante.sort(function (a, b) { return a.desde.localeCompare(b.desde); });
   cuadrante.forEach(function (f) { f.docentes.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }); });
   return { ok: true, fecha: fecha, guardias: guardias, cuadrante: cuadrante };
