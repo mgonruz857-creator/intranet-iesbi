@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileDown, Pencil, Trash2, Plus, X, Gavel, Circle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileDown, Pencil, Trash2, X, Gavel, Circle } from 'lucide-react';
 import { Alumno, ExpedienteSancion, Profesor, ClaveTramiteSancion } from '../types/convivencia';
 import { StorageService } from '../services/storageService';
 import { CONDUCTAS_ART37, MODALIDADES_SANCION, TRAMITES_SANCION, textoConductaArt37 } from '../data/sancionesArt37';
@@ -236,10 +236,6 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Gavel className="w-5 h-5 text-sky-700" /> Sanciones</h2>
           <p className="text-xs text-slate-500 mt-0.5">Expedientes de sanción (Decreto 327/2010, art. 37), trámites y parte de sanción para la familia.</p>
         </div>
-        <button type="button" onClick={() => { setErrorForm(null); setFormulario(nuevoFormulario()); }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0">
-          <Plus className="w-4 h-4" /> Nuevo expediente
-        </button>
       </div>
 
       {/* Alumnado a 0 puntos sin expediente */}
@@ -296,12 +292,11 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
 
             <label className="block space-y-1">
               <span className="font-semibold text-slate-700">Alumno/a</span>
-              {!formulario.id_expediente && <span className="block text-xs text-slate-600">Solo aparecen los alumnos y alumnas a 0 puntos.</span>}
-              <select className={campo} value={formulario.id_alumno} disabled={Boolean(formulario.id_expediente)}
+              <select className={campo} value={formulario.id_alumno} disabled
                 onChange={(e) => setFormulario({ ...formulario, id_alumno: e.target.value })}>
-                <option value="">{formulario.id_expediente || alumnosOrdenados.some((a) => (a.puntos_actuales ?? 0) <= 0) ? '— Elija alumno/a —' : '— Ningún alumno/a está a 0 puntos —'}</option>
+                <option value="">— Elija alumno/a —</option>
                 {alumnosOrdenados
-                  .filter((a) => formulario.id_expediente ? a.id_alumno === formulario.id_alumno : (a.puntos_actuales ?? 0) <= 0)
+                  .filter((a) => a.id_alumno === formulario.id_alumno)
                   .map((a) => (
                     <option key={a.id_alumno} value={a.id_alumno}>{a.apellidos}, {a.nombre} · {etiquetaGrupo(a.grupo)}</option>
                   ))}

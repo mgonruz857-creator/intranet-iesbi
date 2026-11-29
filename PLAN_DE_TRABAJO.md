@@ -189,4 +189,4 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       servidor del centro (`src/config/modulosCentro.ts`, `MODULO_APAGADO`); entrar sin esperar turno y aviso `OCUPADO`;
       cambiar la contraseña cierra otras sesiones; 8 caracteres para las nuevas. Pendiente: pegar Intranet.gs en PRUEBAS,
       probarlo y, con su sí, pasarlo al centro (web + Intranet.gs de producción, nueva versión).
-- [x] 29/11: el expediente de sanción solo se abre a quien está a 0 puntos (el desplegable de «Nuevo expediente» ya no muestra a todo el alumnado). Una conducta muy grave lleva antes un parte con los puntos necesarios (decisión de Miguel Ángel).
+- [x] 29/11: el expediente de sanción solo se abre a quien está a 0 puntos: se quita el botón «Nuevo expediente» y se abre solo desde la lista roja (alumnado a 0 puntos sin expediente) o el aviso de la portada. Una conducta muy grave lleva antes un parte con los puntos necesarios (decisión de Miguel Ángel).
