@@ -132,6 +132,7 @@ más adelante `proyectoIntranet/PRODUCCION/`). Siempre en Mi unidad, mismo propi
 - [ ] Pegar Salidas.gs 1.5.0 y Guardias.gs 1.5.0 en API_Intranet_PRUEBAS y publicar nueva versión (Miguel Ángel).
 - [x] Guardias 1.6.0 (29/11/2026): en "Día" cada docente ve solo sus guardias y sus franjas del cuadrante; Jefatura y
       Dirección lo ven todo e imprimen el parte. Filtrado en el servidor (`dia_`) y en la web.
+- [x] Aviso a Dirección cuando hay más grupos que docentes de guardia (29/11/2026, solo web): lo asigna a mano.
 - [ ] Pegar Guardias.gs 1.6.0 en API_Intranet_PRUEBAS y publicar nueva versión (Miguel Ángel). Producción solo con su sí.
 - [x] Pruebas antes de producción (20/11/2026, `pruebas/preproduccion/`, `npm run test:preproduccion`): seguridad (44),
       acceso (34), concurrencia (40 docentes a la vez), volumen (un curso de 750 alumnos y 5.000 partes: 3,8 MB),

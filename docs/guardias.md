@@ -29,6 +29,11 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
   para la sala de profesores. Lo filtra el servidor (`dia_`); la web filtra también por si el servidor es anterior.
   La vista se recarga sola cada minuto, así que si a media mañana alguien comunica o amplía una ausencia, la guardia
   nueva aparece sin hacer nada.
+- **Más grupos que docentes de guardia (29/11/2026):** el reparto nunca pone a nadie en dos grupos a la vez; lo que no
+  cabe queda "sin cubrir" y lo resuelve Dirección a mano. Para que no se le pase: aviso rojo al entrar en el módulo
+  ("Hoy hay N grupos sin cubrir"), recuadro en "Día" por hora (cuántos grupos sin profesor, cuántos de guardia y qué
+  grupos quedan), aviso al registrar una ausencia que deja horas sin cubrir, y en "Cambiar quién la cubre" se indica
+  quién está libre y quién "ya cubre" otro grupo a esa hora. Asignar a mano sí permite dar dos grupos a un docente.
 - **Privacidad de la cobertura (20/11/2026):** el docente que registra su ausencia no sabe quién cubre sus horas ni si
   alguna ha quedado sin cubrir (ni al registrarla, ni en "Mis ausencias", ni en el día: ve "Su ausencia"). Solo
   Jefatura/Dirección lo ve. Lo controla el servidor (`registrarAusencia_` y `vistaGuardia_`, marca `propia`).

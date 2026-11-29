@@ -76,7 +76,7 @@ export default function Ausencias({ usuario, avisar }: Props) {
       if (!r.ok) { avisar(r.mensaje || 'No se ha podido registrar la ausencia.', true); return; }
       // Solo Jefatura/Dirección recibe si alguna hora ha quedado sin cubrir
       const base = ausenciaDelDia ? 'Horas añadidas a la ausencia.' : 'Ausencia registrada.';
-      avisar(r.sinCubrir ? `${base} ${r.sinCubrir} hora(s) han quedado sin cubrir.` : base);
+      avisar(r.sinCubrir ? `${base} ${r.sinCubrir} hora(s) han quedado sin cubrir: no hay bastantes docentes de guardia. Asígnelas a mano en «Día».` : base, !!r.sinCubrir);
       setMotivo('');
       setRecarga((n) => n + 1);
       cargarMias();

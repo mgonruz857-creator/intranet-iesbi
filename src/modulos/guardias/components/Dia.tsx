@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, Hand, Printer, RefreshCw, UserCog } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Hand, Printer, RefreshCw, UserCog } from 'lucide-react';
 import { llamarApi } from '../api';
 import { etiquetaGrupo } from '../../panel/api';
 import { descargarBase64, fechaLarga, hoyTexto, sumarDias, type Avisar, type FranjaCuadrante, type Guardia, type UsuarioGuardias } from '../tipos';
@@ -35,7 +35,7 @@ export default function Dia({ usuario, avisar }: Props) {
 
   const todas = usuario.jefatura;
   const lista = (guardias || []).filter((g) => !todas || !soloMias || g.mia);
-  const sinCubrir = (guardias || []).filter((g) => !g.asignada && !g.propia).length;
+  const faltan = todas ? horasSinCubrir(guardias || [], cuadrante) : [];
 
   return (
     <>
@@ -68,9 +68,19 @@ export default function Dia({ usuario, avisar }: Props) {
         )}
       </div>
 
-      {usuario.jefatura && sinCubrir > 0 && (
-        <div className="px-4 py-2 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 font-semibold">
-          {sinCubrir} {sinCubrir === 1 ? 'hora sin cubrir' : 'horas sin cubrir'}
+      {faltan.length > 0 && (
+        <div role="alert" className="px-4 py-3 rounded-xl bg-red-50 border border-red-300 text-sm text-red-900 space-y-1.5">
+          <div className="flex items-center gap-2 font-bold"><AlertTriangle className="w-5 h-5 text-red-700" /> Faltan docentes de guardia: hay que resolverlo a mano</div>
+          <ul className="space-y-1">
+            {faltan.map((f) => (
+              <li key={f.desde}>
+                <span className="font-semibold tabular-nums">{f.desde}–{f.hasta}:</span> {f.grupos} {f.grupos === 1 ? 'grupo' : 'grupos'} sin
+                profesor y {f.docentes === 0 ? 'nadie' : f.docentes} de guardia. {f.sinCubrir.length === 1 ? 'Queda sin cubrir' : `Quedan sin cubrir ${f.sinCubrir.length}:`}{' '}
+                <strong>{f.sinCubrir.map((g) => etiquetaGrupo(g.grupo) + (g.aula ? ` (aula ${g.aula})` : '')).join(', ')}</strong>.
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs">Asigne a un docente más de un grupo: pulse «Tarea» en la guardia sin cubrir y elija quién la cubre en «Cambiar quién la cubre» (se indica quién cubre ya otro grupo a esa hora).</p>
         </div>
       )}
 
@@ -85,7 +95,7 @@ export default function Dia({ usuario, avisar }: Props) {
           <p className="p-4 text-sm text-slate-500">{!todas || soloMias ? 'No tiene guardias asignadas este día.' : 'No hay ausencias registradas este día.'}</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {lista.map((g) => <FilaGuardia key={g.id} g={g} usuario={usuario} cuadrante={cuadrante} avisar={avisar} alCambiar={cargar} />)}
+            {lista.map((g) => <FilaGuardia key={g.id} g={g} todasDelDia={guardias || []} usuario={usuario} cuadrante={cuadrante} avisar={avisar} alCambiar={cargar} />)}
           </ul>
         )}
       </section>
@@ -112,6 +122,23 @@ export default function Dia({ usuario, avisar }: Props) {
     </div>
     </>
   );
+}
+
+/** Horas con algún grupo sin cubrir porque no hay bastantes docentes de guardia libres (solo Jefatura/Dirección). */
+function horasSinCubrir(guardias: Guardia[], cuadrante: FranjaCuadrante[]) {
+  const horas = new Map<string, { desde: string; hasta: string; grupos: number; docentes: number; sinCubrir: Guardia[] }>();
+  for (const g of guardias) {
+    if (g.propia) continue;
+    const k = g.desde + '-' + g.hasta;
+    if (!horas.has(k)) {
+      const docentes = new Set(cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.map((d) => d.email)));
+      horas.set(k, { desde: g.desde, hasta: g.hasta, grupos: 0, docentes: docentes.size, sinCubrir: [] });
+    }
+    const h = horas.get(k)!;
+    h.grupos++;
+    if (!g.asignada) h.sinCubrir.push(g);
+  }
+  return [...horas.values()].filter((h) => h.sinCubrir.length).sort((a, b) => a.desde.localeCompare(b.desde));
 }
 
 /** Parte diario de guardias para imprimir (Jefatura/Dirección). Solo se ve al imprimir. Sin motivos de ausencia. */
@@ -170,9 +197,9 @@ function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Gua
   );
 }
 
-interface FilaProps { g: Guardia; usuario: UsuarioGuardias; cuadrante: FranjaCuadrante[]; avisar: Avisar; alCambiar: () => void }
+interface FilaProps { g: Guardia; todasDelDia: Guardia[]; usuario: UsuarioGuardias; cuadrante: FranjaCuadrante[]; avisar: Avisar; alCambiar: () => void }
 
-function FilaGuardia({ g, usuario, cuadrante, avisar, alCambiar }: FilaProps) {
+function FilaGuardia({ g, todasDelDia, usuario, cuadrante, avisar, alCambiar }: FilaProps) {
   const [abierta, setAbierta] = useState(false);
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
@@ -251,7 +278,10 @@ function FilaGuardia({ g, usuario, cuadrante, avisar, alCambiar }: FilaProps) {
               <select value={g.asignada} disabled={ocupado} onChange={(e) => accion('asignar', { email: e.target.value }, 'Guardia reasignada.')}
                 className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
                 <option value="">Sin cubrir</option>
-                {deGuardia.map((d) => <option key={d.email} value={d.email}>{d.nombre} (de guardia)</option>)}
+                {deGuardia.map((d) => {
+                  const otra = todasDelDia.find((o) => o.id !== g.id && o.asignada === d.email && o.desde < g.hasta && g.desde < o.hasta);
+                  return <option key={d.email} value={d.email}>{d.nombre} {otra ? `(ya cubre ${etiquetaGrupo(otra.grupo)})` : '(de guardia, libre)'}</option>;
+                })}
                 {g.asignada && !deGuardia.some((d) => d.email === g.asignada) && <option value={g.asignada}>{g.asignadaNombre}</option>}
               </select>
             </label>
