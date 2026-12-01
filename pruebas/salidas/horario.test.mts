@@ -106,6 +106,7 @@ test('grupos que solo cuentan para horarios: Avanza21, autismo y PTVAL', () => {
   assert.equal(grupoAutomatico('AVANZ', grupos), 'AVANZA21');
   assert.equal(grupoAutomatico('AEE', grupos), 'AUTISMO');
   assert.equal(grupoAutomatico('AEEA', grupos), 'AUTISMO');
+  assert.equal(grupoAutomatico('AEA-A EE', grupos), 'AUTISMO', 'grupo del aula de autismo en el horario de su docente');
   assert.equal(grupoAutomatico('AULA TEA', grupos), 'AUTISMO');
   assert.equal(grupoAutomatico('PTVAL', grupos), 'PTVAL');
   assert.equal(grupoAutomatico('1ºPTVAL A', grupos), 'PTVAL');
@@ -113,15 +114,16 @@ test('grupos que solo cuentan para horarios: Avanza21, autismo y PTVAL', () => {
   // En el formato del centro (dos líneas: «MAT  AE1» y debajo el grupo) se reconocen como grupo aunque no lleven «1º»
   const t: { s: string; x: number; y: number }[] = [
     { s: 'Profesor: FICTICIA PRUEBA,EVA', x: 20, y: 10 },
-    { s: 'Lunes', x: 100, y: 30 }, { s: 'Martes', x: 200, y: 30 }, { s: 'Miércoles', x: 300, y: 30 },
+    { s: 'Lunes', x: 100, y: 30 }, { s: 'Martes', x: 200, y: 30 }, { s: 'Miércoles', x: 300, y: 30 }, { s: 'Jueves', x: 400, y: 30 },
     { s: '8:30', x: 20, y: 50 }, { s: '9:30', x: 20, y: 56 },
     { s: 'MAT AE1', x: 96, y: 50 }, { s: 'PTVAL', x: 96, y: 55 },
     { s: 'LEN AE2', x: 196, y: 50 }, { s: 'AVANZ', x: 196, y: 55 },
     { s: 'AUT AE3', x: 296, y: 50 }, { s: 'AEE', x: 296, y: 55 },
+    { s: 'MEDIO AEE', x: 396, y: 50 }, { s: 'AEA-A EE', x: 396, y: 55 },
   ];
   const r = interpretarPagina(t)!;
   assert.deepEqual(r.tramos.map((x) => [x.dia, x.asignatura, x.aula, x.grupos.join('+')].join('|')),
-    ['1|MAT|AE1|PTVAL', '2|LEN|AE2|AVANZ', '3|AUT|AE3|AEE']);
+    ['1|MAT|AE1|PTVAL', '2|LEN|AE2|AVANZ', '3|AUT|AE3|AEE', '4|MEDIO AEE||AEA-A EE']);
 });
 
 // Cuadrante de guardias FICTICIO que imita el PDF «Horarios de grupos» del grupo GUARDIA (letra de ancho fijo, 4,8 por letra)
