@@ -96,3 +96,26 @@ test('correspondencia de docentes y grupos con la app', () => {
   assert.equal(grupoAutomatico('2ºCAL CME', ['1_FRIO', '2_CALOR']), '2_CALOR', 'ciclo de calor');
   assert.equal(grupoAutomatico('1°ESO A', grupos), '1ESO_A', 'con el signo de grado');
 });
+
+test('grupos que solo cuentan para horarios: Avanza21, autismo y PTVAL', () => {
+  const grupos = ['1ESO_A', 'AVANZA21', 'AUTISMO', 'PTVAL'];
+  assert.equal(grupoAutomatico('AVANZA21', grupos), 'AVANZA21');
+  assert.equal(grupoAutomatico('Avanza 21', grupos), 'AVANZA21');
+  assert.equal(grupoAutomatico('AUTISMO', grupos), 'AUTISMO');
+  assert.equal(grupoAutomatico('AULA TEA', grupos), 'AUTISMO');
+  assert.equal(grupoAutomatico('PTVAL', grupos), 'PTVAL');
+  assert.equal(grupoAutomatico('1ºPTVAL A', grupos), 'PTVAL');
+  assert.equal(grupoAutomatico('PTVAL', ['1ESO_A']), '', 'fuera de la lista no se asigna');
+  // En el formato del centro (dos líneas: «MAT  AE1» y debajo el grupo) se reconocen como grupo aunque no lleven «1º»
+  const t: { s: string; x: number; y: number }[] = [
+    { s: 'Profesor: FICTICIA PRUEBA,EVA', x: 20, y: 10 },
+    { s: 'Lunes', x: 100, y: 30 }, { s: 'Martes', x: 200, y: 30 }, { s: 'Miércoles', x: 300, y: 30 },
+    { s: '8:30', x: 20, y: 50 }, { s: '9:30', x: 20, y: 56 },
+    { s: 'MAT AE1', x: 96, y: 50 }, { s: 'PTVAL', x: 96, y: 55 },
+    { s: 'LEN AE2', x: 196, y: 50 }, { s: 'AVANZA21', x: 196, y: 55 },
+    { s: 'AUT AE3', x: 296, y: 50 }, { s: 'AUTISMO', x: 296, y: 55 },
+  ];
+  const r = interpretarPagina(t)!;
+  assert.deepEqual(r.tramos.map((x) => [x.dia, x.asignatura, x.aula, x.grupos.join('+')].join('|')),
+    ['1|MAT|AE1|PTVAL', '2|LEN|AE2|AVANZA21', '3|AUT|AE3|AUTISMO']);
+});
