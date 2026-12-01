@@ -105,6 +105,7 @@ test('grupos que solo cuentan para horarios: Avanza21, autismo y PTVAL', () => {
   // Como los escribe Séneca en el centro: «AVANZ», «AEE» (aula de autismo) y «PTVAL»
   assert.equal(grupoAutomatico('AVANZ', grupos), 'AVANZA21');
   assert.equal(grupoAutomatico('AEE', grupos), 'AUTISMO');
+  assert.equal(grupoAutomatico('AEEA', grupos), 'AUTISMO');
   assert.equal(grupoAutomatico('AULA TEA', grupos), 'AUTISMO');
   assert.equal(grupoAutomatico('PTVAL', grupos), 'PTVAL');
   assert.equal(grupoAutomatico('1ºPTVAL A', grupos), 'PTVAL');
