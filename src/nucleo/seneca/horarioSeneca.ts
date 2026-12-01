@@ -79,14 +79,14 @@ export const GRUPOS_SOLO_HORARIO: { codigo: string; etiqueta: string; descripcio
 /** Código de uno de estos grupos a partir del texto de Séneca, o '' si no es ninguno. */
 export function grupoSoloHorarioDe(texto: string): string {
   const t = String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-  if (/AVANZA/.test(t)) return 'AVANZA21';
-  if (/AUTIS|\bTEA\b/.test(t)) return 'AUTISMO';
-  if (/PTVA/.test(t)) return 'PTVAL';
+  if (/AVANZ/.test(t)) return 'AVANZA21';            // en Séneca «AVANZ»
+  if (/\bAEE\b|AUTIS|\bTEA\b/.test(t)) return 'AUTISMO'; // en Séneca «AEE»
+  if (/PTVA/.test(t)) return 'PTVAL';                // en Séneca «PTVAL»
   return '';
 }
 
 /** Para reconocer la línea de grupo en una casilla del horario de Séneca. */
-export const PARECE_GRUPO_SOLO_HORARIO = /AVANZA|AUTIS|\bTEA\b|PTVA/i;
+export const PARECE_GRUPO_SOLO_HORARIO = /AVANZ|\bAEE\b|AUTIS|\bTEA\b|PTVA/i;
 
 /** Texto que parece un grupo de Séneca: «1ºESO A», «2º BACH-B», «1ºFPB PCP», «1º CFGM …», «PTVAL», «AVANZA21»… */
 const PARECE_GRUPO = { test: (l: string) => /\d\s*[ºª°]|\b(ESO|BACH|BTO|FPB|CFGM|CFGS)\b/i.test(l) || PARECE_GRUPO_SOLO_HORARIO.test(l) };
