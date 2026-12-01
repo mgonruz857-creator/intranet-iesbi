@@ -62,8 +62,34 @@ export function interpretarPagina(textos: Texto[]): PaginaHorario | null {
   return { profesor, tramos };
 }
 
-/** Texto que parece un grupo de Séneca: «1ºESO A», «2º BACH-B», «1ºFPB PCP», «1º CFGM …». */
-const PARECE_GRUPO = /\d\s*[ºª°]|\b(ESO|BACH|BTO|FPB|CFGM|CFGS)\b/i;
+// ───────── Grupos que solo cuentan para horarios ─────────
+
+/**
+ * Grupos que solo cuentan para los horarios del profesorado (lector de Séneca, Mi horario, guardias),
+ * pero NO para convivencia ni salidas al baño: alumnado con necesidades educativas especiales
+ * (decisión de Miguel Ángel, 01/12/2026). No tienen alumnado en convivencia, así que tampoco
+ * aparecen en partes, puntos, expedientes, analítica ni salidas.
+ */
+export const GRUPOS_SOLO_HORARIO: { codigo: string; etiqueta: string; descripcion: string }[] = [
+  { codigo: 'AVANZA21', etiqueta: 'Avanza21', descripcion: 'Programa Avanza21' },
+  { codigo: 'AUTISMO', etiqueta: 'Aula de autismo', descripcion: 'Aula específica de autismo (TEA)' },
+  { codigo: 'PTVAL', etiqueta: 'PTVAL', descripcion: 'Programa de Tránsito a la Vida Adulta y Laboral' },
+];
+
+/** Código de uno de estos grupos a partir del texto de Séneca, o '' si no es ninguno. */
+export function grupoSoloHorarioDe(texto: string): string {
+  const t = String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  if (/AVANZ/.test(t)) return 'AVANZA21';            // en Séneca «AVANZ»
+  if (/\bAEE\b|AUTIS|\bTEA\b/.test(t)) return 'AUTISMO'; // en Séneca «AEE»
+  if (/PTVA/.test(t)) return 'PTVAL';                // en Séneca «PTVAL»
+  return '';
+}
+
+/** Para reconocer la línea de grupo en una casilla del horario de Séneca. */
+export const PARECE_GRUPO_SOLO_HORARIO = /AVANZ|\bAEE\b|AUTIS|\bTEA\b|PTVA/i;
+
+/** Texto que parece un grupo de Séneca: «1ºESO A», «2º BACH-B», «1ºFPB PCP», «1º CFGM …», «PTVAL», «AVANZA21»… */
+const PARECE_GRUPO = { test: (l: string) => /\d\s*[ºª°]|\b(ESO|BACH|BTO|FPB|CFGM|CFGS)\b/i.test(l) || PARECE_GRUPO_SOLO_HORARIO.test(l) };
 
 /**
  * Casilla: normalmente asignatura, aula y grupo(s) en tres líneas. Pero a veces no hay aula (dos líneas) o la
@@ -142,7 +168,7 @@ export function buscarDocente(nombreSeneca: string, profesorado: { email: string
   return '';
 }
 
-/** "1ºESO A" → "1ESO_A", "2º BACH-B" → "2BACH_B", "1ºFPB PCP" → "1_INF". Lo demás (ciclos, desdobles) se elige a mano. */
+/** "1ºESO A" → "1ESO_A", "2º BACH-B" → "2BACH_B", "1ºFPB PCP" → "1_INF", "PTVAL" → "PTVAL". Lo demás (ciclos, desdobles) se elige a mano. */
 export function grupoAutomatico(texto: string, existentes: string[]): string {
   const t = normalizarNombre(texto).replace(/º|ª|°/g, '');
   let codigo = '';
@@ -154,6 +180,8 @@ export function grupoAutomatico(texto: string, existentes: string[]): string {
   // Ciclos del centro: en Séneca «1ºFRI CME» (frío) y «2ºCAL CME» (calor)
   const ciclo = /^(\d)\s*(FRI|CAL)/.exec(t);
   if (ciclo) codigo = ciclo[1] + (ciclo[2] === 'FRI' ? '_FRIO' : '_CALOR');
+  // Grupos que solo cuentan para horarios (Avanza21, autismo, PTVAL): fuera de convivencia
+  if (!codigo) codigo = grupoSoloHorarioDe(t);
   const directo = existentes.find((g) => g.toUpperCase() === t.replace(/\s+/g, '_'));
   if (directo) return directo;
   return existentes.includes(codigo) ? codigo : '';

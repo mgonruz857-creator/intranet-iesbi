@@ -1,3 +1,4 @@
+import { GRUPOS_SOLO_HORARIO } from '../../nucleo/seneca/horarioSeneca';
 export interface Usuario {
   email: string;
   nombre: string;
@@ -64,6 +65,8 @@ export interface Estado {
 
 /** "1ESO_A" → "1º ESO A", "2_FRIO" → "2º FRIO" (mismos códigos que convivencia). */
 export function etiquetaGrupo(g: string): string {
+  const especial = GRUPOS_SOLO_HORARIO.find((x) => x.codigo === g);
+  if (especial) return especial.etiqueta;
   let m = /^(\d)(ESO|BACH)_([A-Z])$/.exec(g);
   if (m) return m[1] + 'º ' + m[2] + ' ' + m[3];
   m = /^(\d)_(.+)$/.exec(g);
