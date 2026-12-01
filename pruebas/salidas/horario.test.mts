@@ -1,7 +1,7 @@
 // Lectura del horario de Séneca con una página FICTICIA que imita la posición de los textos del PDF.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarDocente, grupoAutomatico, interpretarPagina, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
+import { buscarDocente, buscarPorNombreCortado, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
 
 const COL = [68, 217, 366, 514, 663]; // inicio de cada columna (lunes … viernes)
 function pagina(): Texto[] {
@@ -122,3 +122,45 @@ test('grupos que solo cuentan para horarios: Avanza21, autismo y PTVAL', () => {
   assert.deepEqual(r.tramos.map((x) => [x.dia, x.asignatura, x.aula, x.grupos.join('+')].join('|')),
     ['1|MAT|AE1|PTVAL', '2|LEN|AE2|AVANZ', '3|AUT|AE3|AEE']);
 });
+
+// Cuadrante de guardias FICTICIO que imita el PDF «Horarios de grupos» del grupo GUARDIA (letra de ancho fijo, 4,8 por letra)
+function cuadranteFicticio(): Texto[][] {
+  const w = (s: string) => s.length * 4.8;
+  const t = (s: string, x: number, y: number): Texto => ({ s, x, y, w: w(s) });
+  const p1: Texto[] = [
+    t('IES Blas Infante', 36, 15), t('HORARIOS DE GRUPOS', 190, 48), t('Grupo:', 26.4, 64), t('GUARDIA', 60.1, 64),
+    t('Lunes', 98.4, 104), t('Martes', 196.8, 104), t('Miérc.', 297.6, 104), t('Jueves', 398.3, 104), t('Viernes', 496.8, 104),
+    t('8:30', 31.2, 120), t('9:30', 31.2, 128),
+    t('GUARD', 64.9, 120), t('PEREZ MAT', 64.9, 128), t('GUARD', 64.9, 136), t('EVA', 64.9, 144), t('LEN', 93.7, 144),
+    t('GUARD', 165.5, 120), t('PEREZ MAT', 165.5, 128),
+    t('9:30', 31.2, 208), t('10:30', 31.2, 216),
+    t('GUARD', 266.5, 208), t('EVA', 266.5, 216), t('LEN', 295.2, 216),
+    t('Profesores:', 26.4, 755),
+    t('PEREZ MAT', 36, 763), t('PÉREZ FICTICIO, ANA', 132.1, 763), t('EVA', 256.8, 763), t('LEN', 285.6, 763),
+    t('INVENTADA', 352.9, 763), t('SANZ,', 401, 763), t('EVA', 430, 763),
+  ];
+  const p2: Texto[] = [
+    t('IES Blas Infante', 36, 15), t('Grupo:', 26.4, 48), t('GUARDIA', 60.1, 48),
+    t('LUIS_ ING', 36, 56), t('LUIS GÓMEZ INVENTADO MAR', 132.1, 56),
+    t('Asignaturas:', 26.4, 64), t('GUARD', 36, 72), t('GUARDIA', 93.5, 72),
+  ];
+  return [p1, p2];
+}
+
+test('cuadrante de guardias de Séneca: guardias por docente y leyenda en dos páginas', () => {
+  const c = interpretarCuadranteGuardias(cuadranteFicticio())!;
+  assert.deepEqual(c.guardias.map((g) => [g.clave, g.dia, g.desde, g.hasta].join('|')), [
+    'PEREZ MAT|1|08:30|09:30', 'EVA LEN|1|08:30|09:30', 'PEREZ MAT|2|08:30|09:30', 'EVA LEN|3|09:30|10:30',
+  ]);
+  assert.deepEqual(c.nombres, { 'PEREZ MAT': 'PÉREZ FICTICIO, ANA', 'EVA LEN': 'INVENTADA SANZ, EVA', 'LUIS_ ING': 'LUIS GÓMEZ INVENTADO MAR' });
+  assert.equal(interpretarCuadranteGuardias([cuadranteFicticio()[0].map((x) => (x.s === 'GUARDIA' ? { ...x, s: '1ºESO A' } : x))]), null, 'otro grupo no es el cuadrante');
+});
+
+test('nombre cortado de la leyenda → docente', () => {
+  const nombres = ['PÉREZ FICTICIO,ANA', 'INVENTADA SANZ,EVA MARÍA', 'GÓMEZ INVENTADO,LUIS MARTÍN', 'Pérez Ficticio, Antonio'];
+  assert.equal(buscarPorNombreCortado('INVENTADA SANZ, EVA MAR', nombres), 1, 'cortado a 23 letras');
+  assert.equal(buscarPorNombreCortado('LUIS MARTÍN GÓMEZ INVEN', nombres), 2, 'con el nombre delante');
+  assert.equal(buscarPorNombreCortado('PÉREZ FICTICIO, AN', nombres), -1, 'dos posibles: no se elige');
+  assert.equal(buscarPorNombreCortado('PEREZ FICTICIO , ANA', nombres), 0, 'espacios raros junto a la coma');
+});
+

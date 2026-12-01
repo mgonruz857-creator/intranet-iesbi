@@ -3,8 +3,9 @@ import { FileUp, Save, UserPlus, X } from 'lucide-react';
 import { llamarApi, GRUPOS, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from '../api';
 import Sustituciones from './Sustituciones';
 import VerHorario from './VerHorario';
+import CompararGuardias, { type PersonaGuardias } from './CompararGuardias';
 import { AuthService } from '../../convivencia/services/authService';
-import { buscarDocente, grupoAutomatico, interpretarPagina, tipoGuardia, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
+import { buscarDocente, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, tipoGuardia, type CuadranteGuardias, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
 
 const CLAVE_EQUIVALENCIAS = 'gbcs_equivalencias_grupos';
 const NOMBRES_DIA = ['', 'L', 'M', 'X', 'J', 'V'];
@@ -29,7 +30,7 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
   const sinHorario = docentes.filter((d) => !conHorario.has(d.email));
   return (
     <div className="space-y-4">
-      <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} avisar={avisar} alGuardar={alGuardar} />
+      <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios} avisar={avisar} alGuardar={alGuardar} />
       {pendientes.length > 0 && (
         <section className="bg-white border border-amber-200 rounded-2xl p-4 text-sm space-y-3">
           <div>
@@ -175,6 +176,8 @@ interface ImportarProps {
   equivalencias?: Record<string, string>;
   /** Nombre del docente en Séneca → correo, guardado en el servidor (los que se asignaron a mano). */
   correspondencias?: Record<string, string>;
+  /** Horarios ya guardados: con ellos se compara el cuadrante de guardias si no se sube a la vez el de profesores. */
+  horarios?: FilaHorario[];
   avisar: (texto: string, error?: boolean) => void;
   alGuardar: () => void;
 }
@@ -183,8 +186,9 @@ function leerEquivalencias(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(CLAVE_EQUIVALENCIAS) || '{}'); } catch { return {}; }
 }
 
-export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspondencias = {}, avisar, alGuardar }: ImportarProps) {
+export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspondencias = {}, horarios = [], avisar, alGuardar }: ImportarProps) {
   const [paginas, setPaginas] = useState<PaginaHorario[]>([]);
+  const [cuadrante, setCuadrante] = useState<CuadranteGuardias | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [docenteDe, setDocenteDe] = useState<Record<string, string>>({});   // nombre Séneca → correo
@@ -196,11 +200,25 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
     try {
       const { textosDelPdf } = await import('../../../nucleo/seneca/leerPdf');
       const leidas: PaginaHorario[] = [];
+      let cuad: CuadranteGuardias | null = null;
       for (const a of archivos) {
-        for (const textos of await textosDelPdf(await a.arrayBuffer())) {
+        const paginasPdf = await textosDelPdf(await a.arrayBuffer());
+        // El cuadrante de guardias («Horarios de grupos», grupo GUARDIA) se usa solo para comprobar
+        const c = interpretarCuadranteGuardias(paginasPdf);
+        if (c) {
+          cuad = cuad ? { guardias: [...cuad.guardias, ...c.guardias], nombres: { ...cuad.nombres, ...c.nombres } } : c;
+          continue;
+        }
+        for (const textos of paginasPdf) {
           const p = interpretarPagina(textos);
           if (p && p.tramos.length) leidas.push(p);
         }
+      }
+      if (cuad) setCuadrante(cuad);
+      if (!leidas.length) {
+        if (!cuad) avisar('No se ha encontrado ningún horario de profesorado en el PDF.', true);
+        setLeyendo(false);
+        return;
       }
       // Si un docente aparece dos veces, se queda la última lectura
       const porDocente = new Map(leidas.map((p) => [p.profesor, p]));
@@ -212,7 +230,6 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
         auto[nombre] = buscarDocente(nombre, docentes) || (recordado && deAlta.has(recordado) ? recordado : '');
       });
       setDocenteDe(auto);
-      if (!leidas.length) avisar('No se ha encontrado ningún horario de profesorado en el PDF.', true);
     } catch (e: any) {
       avisar('No se pudo leer el PDF: ' + (e && e.message || e), true);
     }
@@ -278,6 +295,23 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
 
   const sinDocente = paginas.filter((p) => !docenteDe[p.profesor]).length;
 
+  // Para comprobar el cuadrante de guardias: horarios del PDF recién leído o, si no hay, los ya guardados
+  const personas = useMemo<PersonaGuardias[]>(() => {
+    const deGuardia = (t: { asignatura: string; aula: string; desde: string; hasta: string }) => tipoGuardia(t) === 'GUARDIA';
+    if (paginas.length) {
+      return paginas.map((p) => ({
+        clave: p.profesor, nombre: p.profesor, nombres: [p.profesor],
+        guardias: p.tramos.filter(deGuardia).map((t) => t.dia + '|' + t.desde),
+      }));
+    }
+    const senecaDe: Record<string, string[]> = {};
+    Object.entries(correspondencias).forEach(([n, e]) => { (senecaDe[e.toLowerCase()] = senecaDe[e.toLowerCase()] || []).push(n); });
+    return docentes.map((d) => ({
+      clave: d.email, nombre: d.nombre, nombres: [d.nombre, ...(senecaDe[d.email] || [])],
+      guardias: horarios.filter((f) => String(f[0]).toLowerCase() === d.email && f[4] === 'GUARDIA').map((f) => f[1] + '|' + f[2]),
+    }));
+  }, [paginas, docentes, horarios, correspondencias]);
+
   return (
     <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
       <h2 className="text-sm font-bold">Horario del profesorado</h2>
@@ -290,6 +324,11 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
         <FileUp className="w-4 h-4" /> {leyendo ? 'Leyendo…' : 'Elegir PDF de horarios'}
         <input type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => { leer(Array.from(e.target.files || [])); e.target.value = ''; }} />
       </label>
+      <p className="text-xs text-slate-500">
+        Si sube también el PDF <b>Horarios de grupos</b> del grupo <b>GUARDIA</b> (el cuadrante de guardias), se comprueba que
+        las guardias de cada docente coinciden con las de su horario.
+      </p>
+      {cuadrante && <CompararGuardias cuadrante={cuadrante} personas={personas} origen={paginas.length ? 'pdf' : 'guardados'} alCerrar={() => setCuadrante(null)} />}
 
       {paginas.length > 0 && (
         <div className="space-y-4">
