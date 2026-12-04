@@ -18,6 +18,9 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
   - Hora de otro grupo: quien menos guardias lleva en total; si empatan, quien más conflictivos ha cubierto.
   - Último desempate: orden alfabético del correo. Si solo hay uno libre, va él ("salvo que no quede otra").
   - El recuento de Jefatura muestra la columna "En grupos conflictivos".
+- **Compensar con el grupo de guardia (1.8.0, 04/12/2026, decisión de Miguel Ángel):** las cuentas anteriores (total y
+  conflictivos) solo incluyen las guardias de esa misma franja (mismo día de la semana y hora). Así cada docente se
+  iguala con los compañeros que tienen guardia a esa hora, y las guardias que haga en otra franja no le restan aquí.
 - **Cambios:** solo Jefatura/Dirección cambia quién cubre y asigna los grupos sin cubrir; un docente no puede cogerlos (29/11/2026, Guardias 1.7.0).
 - **Registro:** quien cubre (o Jefatura) la marca como hecha y anota incidencias.
 - **Recuento:** guardias por docente desde el 1 de septiembre (empieza de cero cada curso).
