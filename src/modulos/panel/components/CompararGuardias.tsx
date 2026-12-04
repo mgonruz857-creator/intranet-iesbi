@@ -20,22 +20,6 @@ interface Props {
   alCerrar: () => void;
 }
 
-/**
- * Abreviatura de Séneca → clave del docente, por el nombre de la leyenda «Profesores:» (cortado a 23 letras).
- * Un nombre puede encajar con varios de la misma persona: vale si todos son de ella.
- */
-export function identificarAbreviaturas(nombres: Record<string, string>, personas: { clave: string; nombres: string[] }[]): Record<string, string> {
-  const lista: { nombre: string; clave: string }[] = [];
-  personas.forEach((p) => p.nombres.forEach((n) => lista.push({ nombre: n, clave: p.clave })));
-  const out: Record<string, string> = {};
-  Object.entries(nombres).forEach(([abrev, nombre]) => {
-    const claves = new Set<string>();
-    lista.forEach((x) => { if (buscarPorNombreCortado(nombre, [x.nombre]) === 0) claves.add(x.clave); });
-    if (claves.size === 1) out[abrev] = [...claves][0];
-  });
-  return out;
-}
-
 const franja = (k: string) => { const [d, h] = k.split('|'); return DIA[Number(d)] + ' ' + h; };
 const orden = (a: string, b: string) => a.localeCompare(b);
 
@@ -47,7 +31,18 @@ export default function CompararGuardias({ cuadrante, personas, origen, alCerrar
   const [elegido, setElegido] = useState<Record<string, string>>({}); // abreviatura → persona elegida a mano
 
   // Abreviatura de Séneca → docente, por el nombre de la leyenda
-  const automatico = useMemo(() => identificarAbreviaturas(cuadrante.nombres, personas), [cuadrante, personas]);
+  const automatico = useMemo(() => {
+    const lista: { nombre: string; clave: string }[] = [];
+    personas.forEach((p) => p.nombres.forEach((n) => lista.push({ nombre: n, clave: p.clave })));
+    const out: Record<string, string> = {};
+    Object.entries(cuadrante.nombres).forEach(([abrev, nombre]) => {
+      // Puede encajar con varios nombres de la misma persona: vale si todos son de ella
+      const claves = new Set<string>();
+      lista.forEach((x) => { if (buscarPorNombreCortado(nombre, [x.nombre]) === 0) claves.add(x.clave); });
+      if (claves.size === 1) out[abrev] = [...claves][0];
+    });
+    return out;
+  }, [cuadrante, personas]);
 
   const quien = (abrev: string) => (abrev in elegido ? elegido[abrev] : automatico[abrev] || '');
 

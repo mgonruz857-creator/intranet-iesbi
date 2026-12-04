@@ -943,7 +943,6 @@ function doPost(e) {
       case 'panelLeer': return salida(panelLeer(req));
       case 'guardarPermisos': return salida(guardarPermisos(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
-      case 'guardarHorariosGrupos': return salida(guardarHorariosGrupos(req));
       case 'resolverHorarioPendiente': return salida(resolverHorarioPendiente(req));
       case 'gestionarSustitucion': return salida(gestionarSustitucion(req));
       case 'cambiarCurso': return salida(cambiarCurso(req));
@@ -1528,8 +1527,7 @@ function panelLeer(req) {
   });
   return { ok: true, profesores: profesores, horarios: db.horarios || [], pendientes: db.horarios_pendientes || [],
            sustituciones: db.sustituciones || [], curso: cursoActual(db), cursosArchivados: db.cursos_archivados || [],
-           equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {},
-           horariosGrupos: db.horarios_grupos || null };
+           equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {} };
 }
 
 /** Panel: cambia los permisos de un docente. Siempre debe quedar al menos un administrador del panel. */
@@ -1641,77 +1639,6 @@ function guardarHorarios(req) {
     escribirDb(db);
     return { ok: true, guardados: nuevas.length, docentes: Object.keys(docentes).length, total: db.horarios.length,
       pendientes: db.horarios_pendientes.length };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/** Texto corto y sin caracteres raros para los horarios de grupos. */
-function textoGrupos(v, max) {
-  return String(v === undefined || v === null ? '' : v).replace(/[^0-9A-Za-zÁÉÍÓÚÜÑÀÈÌÒÙÇáéíóúüñàèìòùçºª°'() _.,:+\-\/]/g, '')
-    .replace(/\s+/g, ' ').trim().slice(0, max);
-}
-
-/**
- * Panel: guarda los horarios de grupos leídos del PDF «Horarios de grupos» de Séneca (04/12/2026).
- * grupos = [{ nombre, codigo, tutor, clases: [[día 1-5, 'HH:mm', 'HH:mm', asignatura, docente, aula]] }],
- * asignaturas = { abreviatura: nombre }, profesores = { abreviatura: { nombre, email } }.
- * Los grupos que vienen sustituyen a los guardados con el mismo nombre; el resto se conserva.
- * Solo se usan para consultarlos en el panel y comprobar los horarios del profesorado.
- */
-function guardarHorariosGrupos(req) {
-  var lock = LockService.getScriptLock();
-  esperarTurno(lock, 20000);
-  try {
-    var db = leerDb(true);
-    var s = sesionPanel(req, db);
-    db.audit_logs = db.audit_logs || [];
-    var actual = db.horarios_grupos || { grupos: [], asignaturas: {}, profesores: {} };
-    var nuevos = {};
-    var horas = 0;
-    (Array.isArray(req.grupos) ? req.grupos : []).slice(0, 300).forEach(function (g) {
-      if (!g || typeof g !== 'object') return;
-      var nombre = textoGrupos(g.nombre, 60);
-      var codigo = String(g.codigo || '').trim();
-      if (!nombre || /GUARD/i.test(nombre)) return;
-      if (!/^[0-9A-Z_]{0,20}$/.test(codigo)) codigo = '';
-      var clases = [];
-      (Array.isArray(g.clases) ? g.clases : []).slice(0, 400).forEach(function (c) {
-        if (!Array.isArray(c) || c.length < 5) return;
-        var dia = parseInt(c[0], 10), desde = minutosHora(c[1]), hasta = minutosHora(c[2]);
-        if (!(dia >= 1 && dia <= 5) || desde === null || hasta === null || hasta <= desde) return;
-        clases.push([dia, textoHora(desde), textoHora(hasta), textoGrupos(c[3], 20), textoGrupos(c[4], 20), textoGrupos(c[5], 30)]);
-      });
-      if (!clases.length) return;
-      horas += clases.length;
-      nuevos[nombre] = { nombre: nombre, codigo: codigo, tutor: textoGrupos(g.tutor, 80), clases: clases };
-    });
-    var nombres = Object.keys(nuevos);
-    if (!nombres.length) fallo('DATOS', 'No hay horarios de grupos que guardar.');
-    var grupos = (actual.grupos || []).filter(function (g) { return g && !nuevos[g.nombre]; })
-      .concat(nombres.map(function (n) { return nuevos[n]; }));
-    var asignaturas = actual.asignaturas || {};
-    var a = req.asignaturas;
-    if (a && typeof a === 'object' && !Array.isArray(a)) {
-      Object.keys(a).slice(0, 2000).forEach(function (k) {
-        var kk = textoGrupos(k, 20), v = textoGrupos(a[k], 60);
-        if (kk && v) asignaturas[kk] = v;
-      });
-    }
-    var profesores = actual.profesores || {};
-    var p = req.profesores;
-    if (p && typeof p === 'object' && !Array.isArray(p)) {
-      Object.keys(p).slice(0, 1000).forEach(function (k) {
-        var kk = textoGrupos(k, 20), v = p[k] || {};
-        if (!kk) return;
-        var email = norm(v.email);
-        profesores[kk] = { nombre: textoGrupos(v.nombre, 60), email: email && buscarProfesor(db, email) ? email : '' };
-      });
-    }
-    db.horarios_grupos = { actualizado: new Date().toISOString(), grupos: grupos, asignaturas: asignaturas, profesores: profesores };
-    registrarAuditoria(db, s.email, 'Horarios', 'Horarios de grupos guardados: ' + nombres.length + ' grupos, ' + horas + ' clases.');
-    escribirDb(db);
-    return { ok: true, grupos: nombres.length, clases: horas, total: grupos.length };
   } finally {
     lock.releaseLock();
   }
@@ -2028,7 +1955,6 @@ function cambiarCurso(req) {
     // 5. Horarios nuevos cada curso
     db.horarios = [];
     db.horarios_pendientes = [];
-    db.horarios_grupos = null;
 
     // 6. Sustituciones: terminan todas; los sustitutos se dan de baja salvo los que siguen
     var siguen = {};
@@ -2414,8 +2340,6 @@ function datosParaApp(db, prof) {
   var data = esAdmin(prof) ? sinCredenciales(db) : vistaDocente(db, prof);
   data.curso_actual = cursoActual(db);
   if (!esAdmin(prof)) delete data.cursos_archivados;
-  // Los horarios de grupos solo los usa el panel (que los pide con panelLeer)
-  delete data.horarios_grupos;
   // Su horario (con las horas prestadas si es sustituto), para proponer el grupo con el que está en cada momento
   var yo = norm(prof.email);
   data.mi_horario = horariosEfectivos(db).filter(function (f) {
@@ -2459,7 +2383,7 @@ function guardar(req) {
 // Datos que solo gestiona el servidor: nunca se toman de lo que envía la app
 var CLAVES_SERVIDOR = ['credenciales_profesores', 'credenciales_v1_alternativas', 'reset_credenciales_emails',
   'migracion_v2', 'saldos_antes_v2', 'horarios', 'permisos_intranet', 'horarios_pendientes', 'sustituciones',
-  'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes', 'horarios_grupos'];
+  'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes'];
 
 /**
  * Lista de lo que la app dice haber cambiado (entrada.cambios). Si existe, de lo demás se conserva
