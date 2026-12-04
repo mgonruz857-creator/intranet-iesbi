@@ -196,22 +196,12 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
 - [x] 29/11: tarjeta «Incidencias TDE» en la portada (`ENLACES_EXTERNOS` en `src/nucleo/modulos.ts`): abre en pestaña nueva la app del Departamento de TDE de un compañero (https://informaticablasinfante.github.io/incidencias-TDE/, su propio servidor y datos). Decisión de Miguel Ángel: de momento solo enlace; cuando hable con el compañero se valorará integrarla como módulo (hace falta su código del servidor, que no está en su repositorio). En PRUEBAS; pendiente su sí para el centro.
 - [x] 01/12: grupos nuevos **Avanza21, Aula de autismo y PTVAL** (`GRUPOS_SOLO_HORARIO` en `src/nucleo/seneca/horarioSeneca.ts`): cuentan para los horarios (lector del PDF de Séneca, Mi horario, horario semanal, guardias), pero no para convivencia (no están en `LISTA_GRUPOS_OFICIALES`, así que no salen en partes, alumnado, puntos, expedientes ni analítica) ni para salidas al baño (no tienen alumnado). El lector los reconoce aunque Séneca no ponga «1º» (en Séneca: «AVANZ», «AEE» o «AEEA» = aula de autismo, y en el horario de su docente la casilla «MEDIO AEE / AEA-A EE» y «PTVAL», confirmado por Miguel Ángel). Solo web, sin cambios en servidores. Decisión de Miguel Ángel: alumnado con necesidades especiales, sin problemas de convivencia. En PRUEBAS; pendiente su sí para el centro.
 - [x] 01/12: Panel → Horarios: **comprobación con el cuadrante de guardias de Séneca** (PDF «Horarios de grupos», grupo GUARDIA; idea de Miguel Ángel). Se sube con el mismo botón, junto al PDF de horarios o solo (entonces se compara con los horarios ya guardados). Lee la rejilla (parejas «GUARD» / «ABREV DEP») y la leyenda «Profesores:» (abreviatura → nombre cortado a 23 letras, puede seguir en la página 2), reconoce a cada docente por el nombre y enseña, por docente, las guardias que están en un PDF y no en el otro; las abreviaturas que no reconoce se eligen a mano. Solo avisa, no cambia nada; las de recreo no entran. `interpretarCuadranteGuardias` y `buscarPorNombreCortado` en `src/nucleo/seneca/horarioSeneca.ts`, pantalla en `src/modulos/panel/components/CompararGuardias.tsx`. Generador ficticio: `python3 pruebas/generar_horarios_ficticios.py horarios.pdf cuadrante.pdf` (con dos diferencias a propósito). Solo web. En PRUEBAS.
-- [x] 04/12: Panel → Horarios: **horarios de grupos de Séneca** (PDF «Horarios de grupos», idea de Miguel Ángel: «para que case todo»).
-      Se sube con el mismo botón (a la vez que el de profesores o por separado; si el PDF trae el grupo GUARDIA, ese sigue siendo el
-      cuadrante de guardias). Lector `interpretarHorariosGrupos` en `src/nucleo/seneca/horarioSeneca.ts`: en cada casilla, clases de
-      2 o 3 líneas (asignatura «MAT_B 1E», docente «A_LUQ MAT», aula opcional «A.1A»; se distinguen con la leyenda «Profesores:»),
-      leyendas que pueden seguir en la página siguiente y abreviaturas cortadas en la casilla («PT PTV» = «PT PTVA»). Probado con la
-      muestra real de 14 páginas (sin guardarla). Comprobación cruzada `compararHorariosGrupos` (solo avisa, recreo fuera): clase del
-      grupo con el docente libre o de guardia, clase del docente que no sale en el grupo, aulas distintas y horas sueltas sin clase.
-      Una optativa que junta grupos (el docente tiene otro grupo a esa hora) se da por buena. Pantallas en
-      `src/modulos/panel/components/HorariosGrupos.tsx`: comprobación, «Guardar horarios de grupos» y «Ver el horario de un grupo»
-      (asignatura, docente y aula; imprimible; botón para comprobar lo guardado). Servidor central: `db.horarios_grupos` (acción
-      `guardarHorariosGrupos`, solo admins del panel; lo devuelve `panelLeer`; no va a convivencia ni a los módulos; se vacía al
-      cambiar de curso). Generador ficticio: `python3 pruebas/generar_horarios_ficticios.py h.pdf c.pdf grupos.pdf` (tres diferencias
-      a propósito). Requiere pegar Intranet.gs nuevo en PRUEBAS (nueva versión). En PRUEBAS; pendiente su sí para el centro.
-      Propuesta pendiente: en Guardias, mostrar también la asignatura del grupo (hace falta tocar Guardias.gs).
+- [ ] 04/12: Panel → Horarios: horarios de grupos de Séneca (lector del PDF «Horarios de grupos», comprobación cruzada con
+      los horarios del profesorado y consulta del horario de cada grupo). Se hizo y se pasó al centro, y el mismo día
+      Miguel Ángel decidió **deshacerlo** («no ha mejorado nada la gestión de los horarios») hasta que piense una forma
+      eficiente de que cuadren todos los horarios. El código queda en el historial (commit b7b50b2) por si se retoma.
 - [x] 04/12: Guardias 1.8.0: el reparto compensa a cada docente con **su grupo de guardia** (decisión de Miguel Ángel): al
       elegir quién cubre una hora solo cuentan las guardias del curso hechas en esa misma franja (día de la semana y hora),
       también para los conflictivos. Prueba nueva en `pruebas/guardias_conflictivos.test.mts`. Hay que pegar el Guardias.gs
       nuevo en PRUEBAS. Decisiones del mismo día: si falta un docente siempre se asigna alguien de guardia; ni el parte
-      impreso ni Guardias muestran la asignatura; los horarios de grupos solo se usan para comprobar en el panel.
+      impreso ni Guardias muestran la asignatura.

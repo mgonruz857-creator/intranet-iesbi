@@ -37,17 +37,6 @@ export function conHorarioEfectivo(horarios: FilaHorario[], sustituciones: Susti
   return s;
 }
 
-/**
- * Horarios de grupos guardados (PDF «Horarios de grupos» de Séneca). Cada clase:
- * [día 1-5, desde, hasta, abreviatura de la asignatura, abreviatura del docente, aula].
- */
-export interface HorariosGruposGuardados {
-  actualizado: string;
-  grupos: { nombre: string; codigo: string; tutor: string; clases: [number, string, string, string, string, string][] }[];
-  asignaturas: Record<string, string>;
-  profesores: Record<string, { nombre: string; email: string }>;
-}
-
 /** Página del PDF de Séneca sin docente: nombre tal como viene y filas [día, desde, hasta, grupo, aula]. */
 export interface HorarioPendiente { nombre: string; filas: [number, string, string, string, string][] }
 

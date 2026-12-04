@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import { FileUp, Save, UserPlus, X } from 'lucide-react';
-import { llamarApi, GRUPOS, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type HorariosGruposGuardados, type Sustitucion } from '../api';
+import { llamarApi, GRUPOS, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from '../api';
 import Sustituciones from './Sustituciones';
 import VerHorario from './VerHorario';
 import CompararGuardias, { type PersonaGuardias } from './CompararGuardias';
-import { ComprobarGrupos, VerHorarioGrupo, horasDeGuardados, type PersonaGrupos } from './HorariosGrupos';
 import { AuthService } from '../../convivencia/services/authService';
-import { buscarDocente, grupoAutomatico, interpretarCuadranteGuardias, interpretarHorariosGrupos, interpretarPagina, tipoGuardia, type CuadranteGuardias, type HoraDocente, type HorariosGrupos, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
+import { buscarDocente, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, tipoGuardia, type CuadranteGuardias, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
 
 const CLAVE_EQUIVALENCIAS = 'gbcs_equivalencias_grupos';
 const NOMBRES_DIA = ['', 'L', 'M', 'X', 'J', 'V'];
@@ -19,21 +18,11 @@ interface Props {
   /** Texto de grupo de Séneca → grupo de la intranet ('' = no es un grupo), guardado en el servidor. */
   equivalencias: Record<string, string>;
   correspondencias: Record<string, string>;
-  /** Horarios de grupos guardados (PDF «Horarios de grupos» de Séneca), o null si aún no hay. */
-  horariosGrupos: HorariosGruposGuardados | null;
   avisar: (texto: string, error?: boolean) => void;
   alGuardar: () => void;
 }
 
-/** Docentes con los nombres por los que se les puede reconocer en las leyendas de Séneca. */
-function personasDe(docentes: { email: string; nombre: string }[], correspondencias: Record<string, string>): PersonaGrupos[] {
-  const senecaDe: Record<string, string[]> = {};
-  Object.entries(correspondencias).forEach(([n, e]) => { (senecaDe[e.toLowerCase()] = senecaDe[e.toLowerCase()] || []).push(n); });
-  return docentes.map((d) => ({ clave: d.email, nombre: d.nombre, nombres: [d.nombre, ...(senecaDe[d.email] || [])] }))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-}
-
-export default function Horarios({ profesores, horarios, pendientes, sustituciones, equivalencias, correspondencias, horariosGrupos, avisar, alGuardar }: Props) {
+export default function Horarios({ profesores, horarios, pendientes, sustituciones, equivalencias, correspondencias, avisar, alGuardar }: Props) {
   const activos = profesores.filter((p) => p.estado !== 'INACTIVO');
   // En Séneca el nombre viene como "APELLIDOS,NOMBRE"
   const docentes = activos.map((p) => ({ email: p.email.toLowerCase(), nombre: nombreCompleto(p) }));
@@ -41,8 +30,7 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
   const sinHorario = docentes.filter((d) => !conHorario.has(d.email));
   return (
     <div className="space-y-4">
-      <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios}
-        horariosGrupos={horariosGrupos} avisar={avisar} alGuardar={alGuardar} />
+      <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios} avisar={avisar} alGuardar={alGuardar} />
       {pendientes.length > 0 && (
         <section className="bg-white border border-amber-200 rounded-2xl p-4 text-sm space-y-3">
           <div>
@@ -60,8 +48,6 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
         </section>
       )}
       <VerHorario docentes={[...docentes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))} horarios={horarios} sustituciones={sustituciones} />
-      <VerHorarioGrupo guardados={horariosGrupos} nombreDocente={(e) => docentes.find((d) => d.email === e)?.nombre || ''}
-        personas={personasDe(docentes, correspondencias)} horarios={horarios} equivalencias={equivalencias} grupos={GRUPOS} avisar={avisar} />
       <Sustituciones profesores={profesores} sustituciones={sustituciones} avisar={avisar} alCambiar={alGuardar} />
       <section className="bg-white border border-slate-200 rounded-2xl p-4 text-sm space-y-2">
         <h2 className="text-sm font-bold">Estado</h2>
@@ -192,7 +178,6 @@ interface ImportarProps {
   correspondencias?: Record<string, string>;
   /** Horarios ya guardados: con ellos se compara el cuadrante de guardias si no se sube a la vez el de profesores. */
   horarios?: FilaHorario[];
-  horariosGrupos?: HorariosGruposGuardados | null;
   avisar: (texto: string, error?: boolean) => void;
   alGuardar: () => void;
 }
@@ -201,10 +186,9 @@ function leerEquivalencias(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(CLAVE_EQUIVALENCIAS) || '{}'); } catch { return {}; }
 }
 
-export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspondencias = {}, horarios = [], horariosGrupos = null, avisar, alGuardar }: ImportarProps) {
+export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspondencias = {}, horarios = [], avisar, alGuardar }: ImportarProps) {
   const [paginas, setPaginas] = useState<PaginaHorario[]>([]);
   const [cuadrante, setCuadrante] = useState<CuadranteGuardias | null>(null);
-  const [gruposLeidos, setGruposLeidos] = useState<HorariosGrupos | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [docenteDe, setDocenteDe] = useState<Record<string, string>>({});   // nombre Séneca → correo
@@ -217,28 +201,22 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
       const { textosDelPdf } = await import('../../../nucleo/seneca/leerPdf');
       const leidas: PaginaHorario[] = [];
       let cuad: CuadranteGuardias | null = null;
-      let deGrupos: HorariosGrupos | null = null;
       for (const a of archivos) {
         const paginasPdf = await textosDelPdf(await a.arrayBuffer());
-        // PDF «Horarios de grupos»: el grupo GUARDIA es el cuadrante de guardias (solo para comprobar) y el resto,
-        // los horarios de cada grupo (para comprobar y, si se guardan, para consultarlos)
+        // El cuadrante de guardias («Horarios de grupos», grupo GUARDIA) se usa solo para comprobar
         const c = interpretarCuadranteGuardias(paginasPdf);
-        const g = interpretarHorariosGrupos(paginasPdf);
-        if (c) cuad = cuad ? { guardias: [...cuad.guardias, ...c.guardias], nombres: { ...cuad.nombres, ...c.nombres } } : c;
-        if (g) {
-          deGrupos = deGrupos ? { grupos: [...deGrupos.grupos.filter((x) => !g.grupos.some((y) => y.grupo === x.grupo)), ...g.grupos],
-            profesores: { ...deGrupos.profesores, ...g.profesores }, asignaturas: { ...deGrupos.asignaturas, ...g.asignaturas } } : g;
+        if (c) {
+          cuad = cuad ? { guardias: [...cuad.guardias, ...c.guardias], nombres: { ...cuad.nombres, ...c.nombres } } : c;
+          continue;
         }
-        if (c || g) continue;
         for (const textos of paginasPdf) {
           const p = interpretarPagina(textos);
           if (p && p.tramos.length) leidas.push(p);
         }
       }
       if (cuad) setCuadrante(cuad);
-      if (deGrupos) setGruposLeidos(deGrupos);
       if (!leidas.length) {
-        if (!cuad && !deGrupos) avisar('No se ha encontrado ningún horario de profesorado ni de grupos en el PDF.', true);
+        if (!cuad) avisar('No se ha encontrado ningún horario de profesorado en el PDF.', true);
         setLeyendo(false);
         return;
       }
@@ -334,34 +312,6 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
     }));
   }, [paginas, docentes, horarios, correspondencias]);
 
-  // Para comprobar los horarios de grupos: horas del PDF de profesorado recién leído o, si no hay, las guardadas
-  const personasGrupos = useMemo<PersonaGrupos[]>(() => {
-    const base = personasDe(docentes, correspondencias);
-    if (!paginas.length) return base;
-    paginas.forEach((p) => {
-      const e = docenteDe[p.profesor];
-      const ya = e && base.find((x) => x.clave === e);
-      if (ya) ya.nombres.push(p.profesor);
-      else base.push({ clave: 'seneca:' + p.profesor, nombre: p.profesor + ' (sin identificar)', nombres: [p.profesor] });
-    });
-    return base;
-  }, [docentes, correspondencias, paginas, docenteDe]);
-
-  const horasGrupos = useMemo<HoraDocente[]>(() => {
-    if (!paginas.length) return horasDeGuardados(horarios);
-    const out: HoraDocente[] = [];
-    paginas.forEach((p) => {
-      const clave = docenteDe[p.profesor] || 'seneca:' + p.profesor;
-      p.tramos.forEach((t) => {
-        const guardia = tipoGuardia(t);
-        // Todas las clases con todos sus grupos (las optativas juntan varios)
-        const codigos = guardia ? [guardia] : [...new Set(t.grupos.map(codigo).filter(Boolean))];
-        codigos.forEach((g) => out.push({ docente: clave, dia: t.dia, desde: t.desde, hasta: t.hasta, grupo: g, aula: guardia ? '' : t.aula }));
-      });
-    });
-    return out;
-  }, [paginas, docenteDe, horarios, grupoDe]); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
       <h2 className="text-sm font-bold">Horario del profesorado</h2>
@@ -375,17 +325,10 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
         <input type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => { leer(Array.from(e.target.files || [])); e.target.value = ''; }} />
       </label>
       <p className="text-xs text-slate-500">
-        Puede subir también el PDF <b>Horarios de grupos</b> (con el botón de arriba, a la vez o por separado): se guardan los horarios
-        de cada grupo para consultarlos aquí y se comprueban con los del profesorado (clases que no casan, guardias a la vez que una clase,
-        aulas distintas, horas sueltas sin clase). Con su grupo <b>GUARDIA</b> (el cuadrante de guardias) se comprueba además que las
-        guardias de cada docente coinciden con las de su horario.
+        Si sube también el PDF <b>Horarios de grupos</b> del grupo <b>GUARDIA</b> (el cuadrante de guardias), se comprueba que
+        las guardias de cada docente coinciden con las de su horario.
       </p>
       {cuadrante && <CompararGuardias cuadrante={cuadrante} personas={personas} origen={paginas.length ? 'pdf' : 'guardados'} alCerrar={() => setCuadrante(null)} />}
-      {gruposLeidos && (
-        <ComprobarGrupos leidos={gruposLeidos} origenGrupos="pdf" guardados={horariosGrupos} personas={personasGrupos} horas={horasGrupos}
-          origenHoras={paginas.length ? 'pdf' : 'guardados'} equivalencias={{ ...equivalencias, ...grupoDe }} grupos={grupos}
-          avisar={avisar} alGuardar={alGuardar} alCerrar={() => setGruposLeidos(null)} />
-      )}
 
       {paginas.length > 0 && (
         <div className="space-y-4">
