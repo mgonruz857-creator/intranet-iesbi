@@ -1,7 +1,7 @@
 // Lectura del horario de Séneca con una página FICTICIA que imita la posición de los textos del PDF.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarDocente, buscarPorNombreCortado, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
+import { buscarDocente, buscarPorNombreCortado, compararHorariosGrupos, grupoAutomatico, interpretarCuadranteGuardias, interpretarHorariosGrupos, interpretarPagina, type HoraDocente, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
 
 const COL = [68, 217, 366, 514, 663]; // inicio de cada columna (lunes … viernes)
 function pagina(): Texto[] {
@@ -167,3 +167,122 @@ test('nombre cortado de la leyenda → docente', () => {
   assert.equal(buscarPorNombreCortado('PEREZ FICTICIO , ANA', nombres), 0, 'espacios raros junto a la coma');
 });
 
+
+// ───────── Horarios de grupos (PDF «Horarios de grupos» de Séneca, letra de ancho fijo; datos FICTICIOS) ─────────
+
+/** Texto como lo da pdf.js: cada trozo separado por dos o más espacios es un texto aparte. */
+function escribir(t: Texto[], s: string, x: number, y: number) {
+  let col = 0;
+  for (const m of s.matchAll(/\S+(?: \S+)*/g)) {
+    col = m.index!;
+    t.push({ s: m[0], x: x + col * 4.8, y, w: m[0].length * 4.8 });
+  }
+}
+const XS = [64.9, 165.5, 266.5, 367.1, 468];
+
+function paginaGrupo(grupo: string, filas: [string, string, string[][]][], profes: string[], asignaturas: string[], cortarLeyenda = false): Texto[][] {
+  const t: Texto[] = [];
+  escribir(t, 'IES Blas Infante (FICTICIO)', 36, 15);
+  escribir(t, 'HORARIOS DE GRUPOS - Actualización ficticia', 190, 48);
+  escribir(t, 'Grupo: ' + grupo, 26.4, 64);
+  escribir(t, 'Asignatura - Profesor - Aula', 26.4, 88);
+  escribir(t, 'Tutor:   PÉREZ FICTICIO, ANA', 26.4, 104);
+  ['Lunes', 'Martes', 'Miérc.', 'Jueves', 'Viernes'].forEach((d, i) => escribir(t, d, XS[i] + 33, 120));
+  let y = 136;
+  filas.forEach(([a, b, dias]) => {
+    escribir(t, a.padStart(5), 26.4, y); escribir(t, b.padStart(5), 26.4, y + 8);
+    let alto = 2;
+    dias.forEach((lineas, d) => { lineas.forEach((l, j) => escribir(t, l, XS[d], y + j * 8)); alto = Math.max(alto, lineas.length); });
+    y += alto * 8 + 8;
+  });
+  escribir(t, 'Profesores:', 26.4, y); y += 8;
+  const enEsta = cortarLeyenda ? profes.slice(0, 2) : profes;
+  enEsta.forEach((p, i) => { escribir(t, p, 36, y); y += 8; });
+  if (cortarLeyenda) {
+    // La leyenda sigue en la página siguiente, con la misma cabecera
+    const t2: Texto[] = [];
+    escribir(t2, 'Grupo: ' + grupo, 26.4, 64);
+    escribir(t2, 'Asignatura - Profesor - Aula', 26.4, 88);
+    let y2 = 120;
+    profes.slice(2).forEach((p) => { escribir(t2, p, 36, y2); y2 += 8; });
+    escribir(t2, 'Asignaturas:', 26.4, y2); y2 += 8;
+    asignaturas.forEach((a) => { escribir(t2, a, 36, y2); y2 += 8; });
+    return [t, t2];
+  }
+  escribir(t, 'Asignaturas:', 26.4, y); y += 8;
+  asignaturas.forEach((a) => { escribir(t, a, 36, y); y += 8; });
+  return [t];
+}
+
+function horariosGruposFicticios(): Texto[][] {
+  const vacio: string[] = [];
+  return [
+    ...paginaGrupo('1ºESO A', [
+      ['8:30', '9:30', [['MAT   1E', 'ANA   MAT', 'A.1A'], vacio, ['LCL   1E', 'EVA   LEN'], vacio, vacio]],
+      ['9:30', '10:30', [['LCL   1E', 'EVA   LEN', 'A.1A'], vacio, vacio, vacio, vacio]],
+      ['10:30', '11:30', [vacio, vacio, vacio, vacio, vacio]],
+      ['12:00', '13:00', [['REL   1E', 'LUIS_ REL', 'A.1A', 'ATEDU 1E', 'ANA   MAT', 'ATEDU 1E', 'EVA   LEN', 'A.1B'], vacio, vacio, vacio, vacio]],
+    ], ['ANA   MAT              PÉREZ FICTICIO, ANA      EVA   LEN              INVENTADA SANZ, EVA',
+        'LUIS_ REL              GÓMEZ INVENTADO, LUIS'],
+    ['MAT   1E     Matemáticas ficticias     LCL   1E     Lengua ficticia',
+     'REL   1E     Religión ficticia         ATEDU 1E     Atención Educativa']),
+    // Grupo con la leyenda de profesores partida en dos páginas
+    ...paginaGrupo('PTVAL', [
+      ['9:30', '10:30', [['PT    PTV', 'RAQUE PT', 'PTVAL', 'HAB   PTV', 'D_LOP PT'], vacio, vacio, vacio, vacio]],
+      ['11:30', '12:00', [['RecAu', 'RAQUE PT'], vacio, vacio, vacio, vacio]],
+    ], ['RAQUE PT', 'D_LOP PT               LÓPEZ OTERO, MARÍA DOLO'].map((p, i) => (i ? p : 'RAQUE PT               MARTÍNEZ RUIZ, RAQUEL')).concat(['ZZZ   PT               OTRA FICTICIA, LOLA']),
+    ['HAB   PTVA   Habilidades ficticias     PT    PTVA   Pedagogía ficticia    RecAu        Recreo Autismo'], true),
+  ];
+}
+
+test('horarios de grupos: clases de cada casilla, leyendas y abreviaturas cortadas', () => {
+  const r = interpretarHorariosGrupos(horariosGruposFicticios())!;
+  assert.deepEqual(r.grupos.map((g) => g.grupo), ['1ºESO A', 'PTVAL']);
+  const a = r.grupos[0];
+  assert.equal(a.tutor, 'PÉREZ FICTICIO, ANA');
+  assert.deepEqual(a.franjas.map((f) => f.desde), ['08:30', '09:30', '10:30', '12:00'], 'también la franja vacía');
+  const casilla = (d: number, h: string) => a.tramos.find((t) => t.dia === d && t.desde === h)?.clases;
+  assert.deepEqual(casilla(1, '08:30'), [{ asignatura: 'MAT 1E', profesor: 'ANA MAT', aula: 'A.1A' }]);
+  assert.deepEqual(casilla(3, '08:30'), [{ asignatura: 'LCL 1E', profesor: 'EVA LEN', aula: '' }], 'sin aula');
+  assert.deepEqual(casilla(1, '12:00'), [
+    { asignatura: 'REL 1E', profesor: 'LUIS_ REL', aula: 'A.1A' },
+    { asignatura: 'ATEDU 1E', profesor: 'ANA MAT', aula: '' },
+    { asignatura: 'ATEDU 1E', profesor: 'EVA LEN', aula: 'A.1B' },
+  ], 'varias clases a la vez (optativas), con y sin aula');
+  assert.equal(r.profesores['LUIS_ REL'], 'GÓMEZ INVENTADO, LUIS');
+  assert.equal(r.profesores['ZZZ PT'], 'OTRA FICTICIA, LOLA', 'la leyenda sigue en la página siguiente');
+  assert.equal(r.asignaturas['ATEDU 1E'], 'Atención Educativa');
+  assert.equal(r.asignaturas['PT PTV'], 'Pedagogía ficticia', 'abreviatura cortada en la casilla');
+  assert.deepEqual(r.grupos[1].tramos.find((t) => t.desde === '09:30')!.clases,
+    [{ asignatura: 'PT PTV', profesor: 'RAQUE PT', aula: 'PTVAL' }, { asignatura: 'HAB PTV', profesor: 'D_LOP PT', aula: '' }]);
+  assert.equal(interpretarHorariosGrupos(cuadranteFicticio()), null, 'el cuadrante de guardias no es un horario de grupo');
+  assert.equal(interpretarHorariosGrupos([pagina()]), null, 'ni un horario de profesor');
+});
+
+test('horarios de grupos ↔ horarios del profesorado: solo avisa de lo que no casa', () => {
+  const r = interpretarHorariosGrupos(horariosGruposFicticios())!;
+  const quien: Record<string, string> = { 'ANA MAT': 'ana', 'EVA LEN': 'eva', 'LUIS_ REL': 'luis' };
+  const grupo = (n: string) => grupoAutomatico(n, ['1ESO_A', 'PTVAL']);
+  const h = (docente: string, dia: number, desde: string, hasta: string, g: string, aula = ''): HoraDocente => ({ docente, dia, desde, hasta, grupo: g, aula });
+  const horas = [
+    h('ana', 1, '08:30', '09:30', '1ESO_A', 'A 1A'),          // igual (el aula se escribe distinto)
+    h('ana', 1, '12:00', '13:00', '1ESO_B'),                  // optativa con otro grupo a la vez: vale
+    h('eva', 1, '09:30', '10:30', '1ESO_A', 'B07'),           // aula distinta
+    h('eva', 3, '08:30', '09:30', 'GUARDIA'),                 // guardia a la vez que una clase
+    h('eva', 1, '12:00', '13:00', '1ESO_A', 'A.1B'),
+    h('eva', 5, '13:00', '14:00', '1ESO_A', 'A.1A'),          // no está en el horario del grupo
+    h('eva', 2, '11:30', '12:00', 'GUARDIA_RECREO'),
+    // luis no tiene horario guardado: sus clases no se comparan
+  ];
+  const av = compararHorariosGrupos(r.grupos, (a) => quien[a] || '', grupo, horas);
+  assert.deepEqual(av.map((a) => [a.tipo, a.grupo, a.dia, a.desde, a.docente].join('|')).sort(), [
+    'aula|1ESO_A|1|09:30|eva',
+    'guardia|1ESO_A|3|08:30|eva',
+    'hueco|1ESO_A|1|10:30|',
+    'no-en-grupo|1ESO_A|5|13:00|eva',
+  ]);
+  assert.equal(av.find((a) => a.tipo === 'aula')!.detalle, 'grupo: A.1A · docente: B07');
+  // Si Ana no tuviera esa hora en su horario, se avisa
+  const sinAna = compararHorariosGrupos(r.grupos, (a) => quien[a] || '', grupo, horas.filter((x) => !(x.docente === 'ana' && x.desde === '12:00')));
+  assert.ok(sinAna.some((a) => a.tipo === 'no-en-docente' && a.docente === 'ana' && a.desde === '12:00' && a.detalle === 'ATEDU 1E'));
+});
