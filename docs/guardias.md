@@ -18,6 +18,11 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
   - Hora de otro grupo: quien menos guardias lleva en total; si empatan, quien más conflictivos ha cubierto.
   - Último desempate: orden alfabético del correo. Si solo hay uno libre, va él ("salvo que no quede otra").
   - El recuento de Jefatura muestra la columna "En grupos conflictivos".
+- **Desdobles como grupos propios (1.9.0, 04/12/2026, decisión de Miguel Ángel):** los grupos de Séneca que no son un
+  grupo de Convivencia (desdobles…) se guardan en el horario como «G:» + su nombre de Séneca (`grupoPropio` en
+  `src/nucleo/seneca/horarioSeneca.ts`, elegible en Panel → Horarios: grupo de Convivencia, grupo propio o «no es un
+  grupo», '-'). Guardias los trata como grupos independientes y nunca como conflictivos; el servidor central no se los
+  pasa a Salidas ni a Convivencia (`esGrupoPropio`). Guardias es independiente de Convivencia.
 - **Compensar con el grupo de guardia (1.8.0, 04/12/2026, decisión de Miguel Ángel):** las cuentas anteriores (total y
   conflictivos) solo incluyen las guardias de esa misma franja (mismo día de la semana y hora). Así cada docente se
   iguala con los compañeros que tienen guardia a esa hora, y las guardias que haga en otra franja no le restan aquí.

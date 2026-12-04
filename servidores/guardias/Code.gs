@@ -38,7 +38,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.8.0';
+var VERSION = '1.9.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -339,7 +339,7 @@ function registrarAusencia_(u, req, ahora) {
   var horas = (Array.isArray(req.horas) ? req.horas : []).slice(0, 12).map(function (h) {
     var desde = minutos_(h && h.desde), hasta = minutos_(h && h.hasta);
     if (desde === null || hasta === null || hasta <= desde) error_('ERROR_PETICION', 'Hay una hora no válida.');
-    return { desde: desde, hasta: hasta, grupo: limpiar_(h.grupo, 20), aula: limpiar_(h.aula, 30),
+    return { desde: desde, hasta: hasta, grupo: limpiar_(h.grupo, 50), aula: limpiar_(h.aula, 30),
       tarea: String(h.tarea || '').trim().slice(0, 4000), archivo: h.archivo || null };
   });
   if (!horas.length) return fallo_('ERROR_SIN_HORAS');
@@ -596,6 +596,8 @@ function deGuardia_(email, dia, desde, hasta) {
 
 /** Grupo conflictivo: todo FP y FP Básica (códigos 1_FRIO, 2_INF, 1FPB, CFGM…) y los de GRUPOS_CONFLICTIVOS. */
 function esConflictivo_(grupo) {
+  // Los grupos propios de los horarios (desdobles, «G:1ºA_D ESO») nunca son conflictivos (Miguel Ángel, 04/12/2026)
+  if (String(grupo || '').indexOf('G:') === 0) return false;
   var g = String(grupo || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); // "3º ESO-A", "3ESO_A" → "3ESOA"
   if (!g) return false;
   if (/ESO|BACH|BTO/.test(g)) {

@@ -205,3 +205,10 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       también para los conflictivos. Prueba nueva en `pruebas/guardias_conflictivos.test.mts`. Hay que pegar el Guardias.gs
       nuevo en PRUEBAS. Decisiones del mismo día: si falta un docente siempre se asigna alguien de guardia; ni el parte
       impreso ni Guardias muestran la asignatura.
+- [x] 04/12: **Desdobles como grupos propios** (petición de Miguel Ángel: «la gestión de las guardias es totalmente
+      independiente de la convivencia»). Antes, un grupo de Séneca sin grupo de Convivencia («1ºA_D ESO», «3CDIV/4ADIV ESO»…)
+      quedaba como «no es un grupo» y esas horas no se guardaban, así que Guardias no veía que el grupo quedaba sin profesor.
+      Ahora en Panel → Horarios cada grupo de Séneca es un grupo de Convivencia, un grupo propio («G:» + nombre de Séneca, por
+      defecto para lo que no casa) o «no es un grupo» ('-'; un '' guardado antes cuenta como sin elegir). Guardias 1.9.0 los
+      trata como grupos independientes y nunca como conflictivos (decisión suya). El servidor central no los manda a Salidas
+      ni a Convivencia. Hay que pegar Intranet.gs y Guardias.gs (nueva versión) y volver a subir el PDF de horarios.

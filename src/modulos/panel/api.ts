@@ -2,7 +2,7 @@
 import { AuthService } from '../convivencia/services/authService';
 import { llamarApi as llamar, type RespuestaApi } from '../convivencia/services/apiService';
 import { LISTA_GRUPOS_OFICIALES } from '../convivencia/types/convivencia';
-import { GRUPOS_SOLO_HORARIO } from '../../nucleo/seneca/horarioSeneca';
+import { GRUPOS_SOLO_HORARIO, PREFIJO_GRUPO_PROPIO, esGrupoPropio } from '../../nucleo/seneca/horarioSeneca';
 import type { PermisosIntranet } from '../../nucleo/accesoUnico';
 
 export type { PermisosIntranet };
@@ -57,6 +57,7 @@ export const GRUPOS: string[] = [...LISTA_GRUPOS_OFICIALES.map((g) => g.codigo),
 export function etiquetaGrupo(codigo: string): string {
   if (codigo === 'GUARDIA') return 'Guardia';
   if (codigo === 'GUARDIA_RECREO') return 'Guardia de recreo';
+  if (esGrupoPropio(codigo)) return codigo.slice(PREFIJO_GRUPO_PROPIO.length);
   return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta
     || GRUPOS_SOLO_HORARIO.find((g) => g.codigo === codigo)?.etiqueta || codigo || '—';
 }
