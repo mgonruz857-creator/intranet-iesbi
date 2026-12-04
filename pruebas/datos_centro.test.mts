@@ -181,5 +181,38 @@ ok('el titular vuelve a entrar', srv.post({ accion: 'login', email: DOC, clave: 
 r = srv.post({ accion: 'datosCentro', peticion: peticion('guardias', secreto) });
 ok('y vuelve a tener su horario en los módulos', r.horarios.filter((f: any) => f[0] === DOC).length === 2);
 
+console.log('== Horarios de grupos (04/12/2026)');
+const grupoFicticio = { nombre: '1ºESO A', codigo: '1ESO_A', tutor: 'PÉREZ FICTICIO, ANA', clases: [
+  [1, '8:30', '09:30', 'MAT 1E', 'ANA MAT', 'A.1A'], [1, '12:00', '13:00', 'REL 1E', 'LUIS_ REL', ''],
+  [6, '08:30', '09:30', 'MAT 1E', 'ANA MAT', ''], [2, '10:00', '09:00', 'MAT 1E', 'ANA MAT', ''], 'basura'] };
+const tDoc2 = srv.post({ accion: 'login', email: DOC, clave: 'clave2026' }).token;
+r = srv.post({ accion: 'guardarHorariosGrupos', token: tDoc2, grupos: [grupoFicticio] });
+ok('un docente no puede guardar horarios de grupos', !r.ok && r.codigo === 'PROHIBIDO');
+r = srv.post({ accion: 'guardarHorariosGrupos', token: tAdmin, grupos: [] });
+ok('sin grupos no se guarda nada', !r.ok && r.codigo === 'DATOS');
+r = srv.post({ accion: 'guardarHorariosGrupos', token: tAdmin,
+  grupos: [grupoFicticio, { nombre: 'GUARDIA', codigo: '', clases: [[1, '08:30', '09:30', 'GUARD', 'ANA MAT', '']] },
+    { nombre: 'PTVAL', codigo: 'PTVAL<script>', tutor: '', clases: [[2, '09:30', '10:30', 'PT PTV', 'RAQUE PT', 'PTVAL']] }],
+  asignaturas: { 'MAT 1E': 'Matemáticas ficticias' },
+  profesores: { 'ANA MAT': { nombre: 'PÉREZ FICTICIO, ANA', email: DOC.toUpperCase() }, 'LUIS_ REL': { nombre: 'GÓMEZ, LUIS', email: 'nadie@g.educaand.es' } } });
+ok('el administrador guarda los grupos (sin el cuadrante GUARDIA) y solo las clases válidas', r.ok && r.grupos === 2 && r.clases === 3, JSON.stringify(r));
+panel = srv.post({ accion: 'panelLeer', token: tAdmin });
+let hg = panel.horariosGrupos;
+ok('el panel los lee con horas normalizadas', hg && hg.grupos.length === 2 && hg.grupos[0].clases[0][1] === '08:30' && hg.grupos[0].tutor === 'PÉREZ FICTICIO, ANA');
+ok('un código de grupo raro se queda vacío', hg.grupos.find((g: any) => g.nombre === 'PTVAL').codigo === '');
+ok('el correo solo se guarda si es de un docente de alta', hg.profesores['ANA MAT'].email === DOC && hg.profesores['LUIS_ REL'].email === '');
+ok('los nombres de asignatura se guardan', hg.asignaturas['MAT 1E'] === 'Matemáticas ficticias');
+r = srv.post({ accion: 'guardarHorariosGrupos', token: tAdmin, grupos: [{ ...grupoFicticio, clases: [[3, '09:30', '10:30', 'LCL 1E', 'EVA LEN', 'A.1A']] }] });
+hg = srv.post({ accion: 'panelLeer', token: tAdmin }).horariosGrupos;
+ok('volver a subir un grupo lo sustituye y conserva los demás', r.ok && r.total === 2 && hg.grupos.find((g: any) => g.nombre === '1ºESO A').clases.length === 1
+  && hg.grupos.some((g: any) => g.nombre === 'PTVAL'));
+const datosAdmin = srv.post({ accion: 'leer', token: tAdmin }).data;
+ok('convivencia no los recibe (ni el administrador)', datosAdmin.horarios_grupos === undefined);
+ok('ni un docente', srv.post({ accion: 'leer', token: tDoc2 }).data.horarios_grupos === undefined);
+r = srv.post({ accion: 'guardar', token: tAdmin, data: { ...datosAdmin, horarios_grupos: null } });
+ok('guardar desde convivencia no los borra', r.ok && srv.post({ accion: 'panelLeer', token: tAdmin }).horariosGrupos.grupos.length === 2);
+r = srv.post({ accion: 'datosCentro', peticion: peticion('guardias', secreto) });
+ok('los demás módulos no los reciben', r.ok && r.horarios_grupos === undefined && r.horariosGrupos === undefined);
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTodo correcto');
 if (fallos) process.exit(1);
