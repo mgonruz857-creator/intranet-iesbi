@@ -210,3 +210,8 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       cambiar de curso). Generador ficticio: `python3 pruebas/generar_horarios_ficticios.py h.pdf c.pdf grupos.pdf` (tres diferencias
       a propósito). Requiere pegar Intranet.gs nuevo en PRUEBAS (nueva versión). En PRUEBAS; pendiente su sí para el centro.
       Propuesta pendiente: en Guardias, mostrar también la asignatura del grupo (hace falta tocar Guardias.gs).
+- [x] 04/12: Guardias 1.8.0: el reparto compensa a cada docente con **su grupo de guardia** (decisión de Miguel Ángel): al
+      elegir quién cubre una hora solo cuentan las guardias del curso hechas en esa misma franja (día de la semana y hora),
+      también para los conflictivos. Prueba nueva en `pruebas/guardias_conflictivos.test.mts`. Hay que pegar el Guardias.gs
+      nuevo en PRUEBAS. Decisiones del mismo día: si falta un docente siempre se asigna alguien de guardia; ni el parte
+      impreso ni Guardias muestran la asignatura; los horarios de grupos solo se usan para comprobar en el panel.

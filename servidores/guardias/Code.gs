@@ -20,7 +20,8 @@
  * Las tareas en archivo se guardan en la carpeta "Tareas_Guardias", junto a la hoja.
  *
  * Reparto: cada hora de ausencia se asigna al docente de guardia de esa hora (según su horario) con menos
- * guardias en el curso (desde el 1 de septiembre); si no hay nadie libre, queda "sin cubrir".
+ * guardias en el curso (desde el 1 de septiembre) en esa misma franja, mismo día de la semana y hora (desde la 1.8.0:
+ * cada uno se compensa con su grupo de guardia); si no hay nadie libre, queda "sin cubrir".
  * Grupos conflictivos (desde la versión 1.4.0: todo FP y FP Básica, 3º ESO A, 3º ESO C y 4º ESO A): se rota
  * quién va, eligiendo al que menos guardias en conflictivos lleva (sin pasarse de 2 guardias por encima del que
  * menos lleva en total); en los demás grupos va el que menos guardias lleva y, si empatan, el que más
@@ -37,7 +38,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.7.0';
+var VERSION = '1.8.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -605,7 +606,9 @@ function esConflictivo_(grupo) {
 
 /**
  * Docente de guardia para esa hora: está de guardia según su horario, no está ausente ni tiene ya otra
- * guardia a esa hora (quien tiene una ausencia ese día no cuenta). Entre ellos (guardias del curso, hechas + pendientes):
+ * guardia a esa hora (quien tiene una ausencia ese día no cuenta). Se compensa dentro de su grupo de guardia: solo
+ * cuentan las guardias del curso (hechas + pendientes) en esa misma franja, mismo día de la semana y hora (04/12/2026).
+ * Entre ellos:
  *   - Grupo conflictivo: el que menos guardias en conflictivos lleva, entre los que no llevan más de TOLERANCIA_TOTAL
  *     guardias por encima del que menos lleva en total; si empatan, el que menos lleva en total.
  *   - Otro grupo: el que menos guardias lleva en total; si empatan, el que más conflictivos ha cubierto.
@@ -626,7 +629,10 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
       if (g[G.asignada]) ocupados[g[G.asignada]] = true;
       if (activas[g[G.ausencia]]) ocupados[activas[g[G.ausencia]]] = true;
     }
-    if (g[G.asignada] && g[G.fecha] >= inicio) {
+    // Solo cuentan las guardias de esta misma franja (mismo día de la semana y hora): cada uno se compensa con su
+    // grupo de guardia, los compañeros que tienen guardia a esa hora (decisión de Miguel Ángel, 04/12/2026)
+    if (g[G.asignada] && g[G.fecha] >= inicio && diaSemana_(g[G.fecha]) === dia
+        && solapa_(desde, hasta, minutos_(g[G.desde]), minutos_(g[G.hasta]))) {
       cuenta[g[G.asignada]] = (cuenta[g[G.asignada]] || 0) + 1;
       if (esConflictivo_(g[G.grupo])) conflictivas[g[G.asignada]] = (conflictivas[g[G.asignada]] || 0) + 1;
     }
