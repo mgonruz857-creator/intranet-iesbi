@@ -41,12 +41,12 @@ import {
   LISTA_GRUPOS_OFICIALES,
   ExpedienteSancion
 } from '../types/convivencia';
-import { TRAMITES_SANCION, MODALIDADES_SANCION, textoConductaArt37 } from '../data/sancionesArt37';
+import { TRAMITES_SANCION, MODALIDADES_SANCION, textoConductaArt37, tramosDeExpediente, resumenTramos } from '../data/sancionesArt37';
 import { generarParteSancionPdf, fechaLarga } from '../utils/parteSancionPdf';
 import { StorageService } from '../services/storageService';
 import { AuthService } from '../services/authService';
 import { GoogleDriveSyncService } from '../services/googleDriveSyncService';
-import { esGrupoInformatica } from '../data/rofCatalog';
+import { regimenPuntosGrupo } from '../data/rofCatalog';
 import { EditarParteModal } from './EditarParteModal';
 
 interface CarnetListViewProps {
@@ -68,6 +68,8 @@ interface CarnetListViewProps {
   expedientes?: ExpedienteSancion[];
   /** Ir a Sanciones con ese expediente resaltado */
   onAbrirExpediente?: (idExpediente: string) => void;
+  /** Ir a Sanciones y abrir un expediente nuevo para ese alumno (a 0 puntos y sin expediente) */
+  onNuevoExpediente?: (idAlumno: string) => void;
 }
 
 // Filtros rápidos oficiales V0 (Página 4)
@@ -80,6 +82,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
   compensaciones = [],
   expedientes = [],
   onAbrirExpediente,
+  onNuevoExpediente,
   currentUser,
   initialFilterEstado,
   initialFilterGrupo,
@@ -177,6 +180,14 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
   }, [alumnos, historyModalAlumno]);
 
   const todayStr = hoyLocal();
+
+  // Alumnado a 0 puntos sin expediente de sanción: en su ficha se abre el expediente (no un parte nuevo)
+  // y no se ofrece dar de baja ni eliminar (decisión de Miguel Ángel, 05/12/2026)
+  const pendientesDeExpedienteIds = useMemo(
+    () => new Set(StorageService.getAlumnosPendientesDeExpediente().map((a) => a.id_alumno)),
+    [alumnos, sanciones, expedientes]
+  );
+  const fichaPendienteDeExpediente = !!historyModalAlumno && isAdmin && pendientesDeExpedienteIds.has(historyModalAlumno.id_alumno);
 
   // Conteo de activos y bajas
   // Histórico de sanciones de cada alumno: nº de expedientes de sanción y veces que se ha quedado a 0 puntos
@@ -748,9 +759,9 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1.5 flex-wrap">
                         <span>{alumno.grupo} · NIE: {alumno.nie || 'Sin NIE'}</span>
-                        {esGrupoInformatica(alumno.grupo) && (
-                          <span className="text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-1 py-0.2 rounded font-sans tracking-tight" title="Régimen específico: Faltas leves (+4 pts) y graves (10 pts)">
-                            RÉGIMEN INF
+                        {regimenPuntosGrupo(alumno.grupo) && (
+                          <span className="text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-1 py-0.2 rounded font-sans tracking-tight" title={regimenPuntosGrupo(alumno.grupo)!.explicacion}>
+                            {regimenPuntosGrupo(alumno.grupo)!.corto}
                           </span>
                         )}
                       </div>
@@ -909,9 +920,9 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                 </h2>
                 <p className="text-xs text-slate-500 font-mono flex items-center gap-1.5 flex-wrap mt-0.5">
                   <span>{historyModalAlumno.grupo} · NIE: {historyModalAlumno.nie || 'Sin NIE'} · Tutor legal: {historyModalAlumno.nombre_tutor} ({historyModalAlumno.telefono_tutor})</span>
-                  {esGrupoInformatica(historyModalAlumno.grupo) && (
-                    <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-sans tracking-tight">
-                      RÉGIMEN CICLO INFORMÁTICA (Leves +4 pts, Graves 10 pts)
+                  {regimenPuntosGrupo(historyModalAlumno.grupo) && (
+                    <span className="text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-sans tracking-tight" title={regimenPuntosGrupo(historyModalAlumno.grupo)!.explicacion}>
+                      {regimenPuntosGrupo(historyModalAlumno.grupo)!.corto}
                     </span>
                   )}
                 </p>
@@ -972,22 +983,81 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
               );
             })()}
 
-            {/* Partes Disciplinarios Activos del Alumno */}
+            {/* Partes y expedientes de sanción del alumno, por orden de fecha (los expedientes intercalados entre los partes) */}
             {(() => {
               const cleanAlmId = (historyModalAlumno.id_alumno || '').toLowerCase().trim();
               const alumnoSanciones = sanciones.filter(s => (s.id_alumno || '').toLowerCase().trim() === cleanAlmId);
-              if (alumnoSanciones.length === 0) return null;
+              const exps = expedientes.filter((e) => (e.id_alumno || '').toLowerCase().trim() === cleanAlmId);
+              if (alumnoSanciones.length === 0 && exps.length === 0) return null;
+              // Momento de cada elemento: el parte por su fecha y hora; el expediente por cuándo se abrió
+              const momentoLocal = (iso?: string) => {
+                const d = new Date(iso || '');
+                if (isNaN(d.getTime())) return '';
+                const p2 = (n: number) => String(n).padStart(2, '0');
+                return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+              };
+              type Elemento = { clave: string; tipo: 'PARTE'; s: Sancion } | { clave: string; tipo: 'EXP'; e: ExpedienteSancion };
+              const lista: Elemento[] = [
+                ...alumnoSanciones.map((s) => ({ clave: `${s.fecha || ''} ${s.hora_incidente || '08:00'} ${s.timestamp || ''}`, tipo: 'PARTE' as const, s })),
+                ...exps.map((e) => ({ clave: `${momentoLocal(e.fecha_creacion) || `${e.fecha_desde} 00:00`} ${e.fecha_creacion || ''}`, tipo: 'EXP' as const, e })),
+              ].sort((x, y) => y.clave.localeCompare(x.clave));
               return (
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Partes Disciplinarios Registrados ({alumnoSanciones.length})</span>
+                      <span>Partes ({alumnoSanciones.length}) y expedientes de sanción ({exps.length})</span>
                     </span>
-                    <span className="text-[10px] text-slate-500 font-normal">Expedientes activos</span>
+                    <span className="text-[10px] text-slate-500 font-normal">Del más reciente al más antiguo</span>
                   </h3>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                    {alumnoSanciones.map(s => (
+                  <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
+                    {lista.map((el) => {
+                      if (el.tipo === 'EXP') {
+                        const e = el.e;
+                        const hechos = TRAMITES_SANCION.filter((t) => e.tramites?.[t.clave]?.hecho).length;
+                        const varios = tramosDeExpediente(e).length > 1;
+                        const modalidad = MODALIDADES_SANCION.find((m) => m.valor === e.modalidad)?.etiqueta || e.modalidad;
+                        return (
+                          <div key={e.id_expediente} className={`p-3 rounded-xl border-2 text-xs space-y-1.5 ${e.completado ? 'bg-emerald-50/50 border-emerald-300' : 'bg-amber-50/60 border-amber-300'}`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wide bg-slate-900 text-white px-1.5 py-0.5 rounded">Expediente de sanción</span>
+                                {varios ? resumenTramos(e) : <>Del {fechaLarga(e.fecha_desde)} al {fechaLarga(e.fecha_hasta)}</>}
+                              </span>
+                              <span className={`font-bold px-2 py-0.5 rounded-full ${e.completado ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
+                                {e.completado ? 'Trámites completados' : `Trámites: ${hechos}/${TRAMITES_SANCION.length}`}
+                              </span>
+                            </div>
+                            <div className="text-slate-600">
+                              {varios ? 'Sanción en varios tramos' : modalidad}{e.dias_acude ? ` · Acude: ${e.dias_acude}` : ''}
+                              {e.fecha_creacion ? ` · Abierto el ${fechaLarga(momentoLocal(e.fecha_creacion).slice(0, 10))}` : ''}
+                            </div>
+                            <div className="text-slate-500">Art. 37.{e.conducta_art37}: {textoConductaArt37(e.conducta_art37)}</div>
+                            <div className="flex flex-wrap gap-2 pt-0.5">
+                              {onAbrirExpediente && (
+                                <button
+                                  type="button"
+                                  onClick={() => onAbrirExpediente(e.id_expediente)}
+                                  className="px-2.5 py-1 bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 rounded-lg font-semibold cursor-pointer"
+                                >
+                                  Abrir en Sanciones →
+                                </button>
+                              )}
+                              {e.completado && (
+                                <button
+                                  type="button"
+                                  onClick={() => { generarParteSancionPdf(e, historyModalAlumno).catch(() => {}); }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5" /> Parte de sanción (PDF)
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+                      const s = el.s;
+                      return (
                       <div
                         key={s.id_sancion}
                         className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 flex items-center justify-between text-xs transition-colors"
@@ -1043,72 +1113,9 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                </div>
-              );
-            })()}
-
-            {/* Expedientes de sanción del alumno (solo consulta; se gestionan en «Sanciones») */}
-            {(() => {
-              const exps = expedientes
-                .filter((e) => e.id_alumno === historyModalAlumno.id_alumno)
-                .sort((a, b) => (b.fecha_desde || '').localeCompare(a.fecha_desde || '') || (b.fecha_creacion || '').localeCompare(a.fecha_creacion || ''));
-              return (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-sky-700" />
-                    <span>Expedientes de sanción ({exps.length})</span>
-                  </h3>
-                  {exps.length === 0 ? (
-                    <p className="text-xs text-slate-400 italic py-1">Sin expedientes de sanción.</p>
-                  ) : (
-                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                      {exps.map((e) => {
-                        const hechos = TRAMITES_SANCION.filter((t) => e.tramites?.[t.clave]?.hecho).length;
-                        const modalidad = MODALIDADES_SANCION.find((m) => m.valor === e.modalidad)?.etiqueta || e.modalidad;
-                        return (
-                          <div key={e.id_expediente} className={`p-3 rounded-xl border text-xs space-y-1.5 ${e.completado ? 'bg-emerald-50/40 border-emerald-200' : 'bg-amber-50/40 border-amber-200'}`}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-slate-900">Del {fechaLarga(e.fecha_desde)} al {fechaLarga(e.fecha_hasta)}</span>
-                              <span className={`font-bold px-2 py-0.5 rounded-full ${e.completado ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
-                                {e.completado ? 'Trámites completados' : `Trámites: ${hechos}/${TRAMITES_SANCION.length}`}
-                              </span>
-                            </div>
-                            <div className="text-slate-600">
-                              {modalidad}{e.dias_acude ? ` · Acude: ${e.dias_acude}` : ''}
-                            </div>
-                            <div className="text-slate-500">Art. 37.{e.conducta_art37}: {textoConductaArt37(e.conducta_art37)}</div>
-                            <ul className="text-slate-600 grid sm:grid-cols-2 gap-x-4">
-                              {TRAMITES_SANCION.map((t) => (
-                                <li key={t.clave}>{e.tramites?.[t.clave]?.hecho ? '✅' : '⬜'} {t.etiqueta}</li>
-                              ))}
-                            </ul>
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              {onAbrirExpediente && (
-                                <button
-                                  type="button"
-                                  onClick={() => onAbrirExpediente(e.id_expediente)}
-                                  className="px-2.5 py-1 bg-white border border-sky-200 text-sky-800 hover:bg-sky-50 rounded-lg font-semibold cursor-pointer"
-                                >
-                                  Abrir en Sanciones →
-                                </button>
-                              )}
-                              {e.completado && (
-                                <button
-                                  type="button"
-                                  onClick={() => { generarParteSancionPdf(e, historyModalAlumno).catch(() => {}); }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer"
-                                >
-                                  <Printer className="w-3.5 h-3.5" /> Parte de sanción (PDF)
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               );
             })()}
@@ -1228,6 +1235,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                       <span>Modificar Datos</span>
                     </button>
 
+                    {!fichaPendienteDeExpediente && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1240,8 +1248,9 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                       <UserMinus className="w-3.5 h-3.5" />
                       <span>Dar de Baja</span>
                     </button>
+                    )}
 
-                    {isAdmin && (
+                    {isAdmin && !fichaPendienteDeExpediente && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1260,7 +1269,22 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                 )}
               </div>
 
-              {historyModalAlumno.estado !== 'BAJA' && (
+              {historyModalAlumno.estado !== 'BAJA' && fichaPendienteDeExpediente && onNuevoExpediente && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = historyModalAlumno.id_alumno;
+                    setHistoryModalAlumno(null);
+                    if (onClearFocusedAlumno) onClearFocusedAlumno();
+                    onNuevoExpediente(id);
+                  }}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs"
+                  title="Ir a Sanciones con el formulario del expediente de este alumno/a"
+                >
+                  Abrir expediente de sanción
+                </button>
+              )}
+              {historyModalAlumno.estado !== 'BAJA' && !(fichaPendienteDeExpediente && onNuevoExpediente) && (
                 <button
                   type="button"
                   onClick={() => {

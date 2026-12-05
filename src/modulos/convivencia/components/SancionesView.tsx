@@ -4,12 +4,13 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileDown, Pencil, Trash2, X, Gavel, Circle } from 'lucide-react';
-import { Alumno, ExpedienteSancion, Profesor, ClaveTramiteSancion } from '../types/convivencia';
+import { AlertTriangle, CheckCircle2, FileDown, Pencil, Trash2, X, Gavel, Circle, Plus, History } from 'lucide-react';
+import { Alumno, ExpedienteSancion, Profesor, ClaveTramiteSancion, TramoSancion } from '../types/convivencia';
 import { StorageService } from '../services/storageService';
-import { CONDUCTAS_ART37, MODALIDADES_SANCION, TRAMITES_SANCION, textoConductaArt37 } from '../data/sancionesArt37';
+import { CONDUCTAS_ART37, MODALIDADES_SANCION, TRAMITES_SANCION, textoConductaArt37, tramosDeExpediente, resumenTramos } from '../data/sancionesArt37';
 import { generarParteSancionPdf, fechaLarga, etiquetaGrupo } from '../utils/parteSancionPdf';
 import { hoyLocal } from '../services/carnetPuntos';
+import { HORAS_AULA_PAC, claveAsistencia } from '../services/aulaPacSancion';
 
 interface SancionesViewProps {
   currentUser: Profesor;
@@ -22,27 +23,39 @@ interface SancionesViewProps {
   /** Si se llega desde el historial del alumno: resaltar ese expediente */
   resaltarExpediente?: string | null;
   onResaltarExpedienteAtendido?: () => void;
+  /** Ver la ficha e historial del alumno (Carnet) */
+  onVerHistorial?: (idAlumno: string) => void;
 }
 
 type Formulario = {
   id_expediente?: string;
   id_alumno: string;
   conducta_art37: number;
-  fecha_desde: string;
-  fecha_hasta: string;
+  tramos: TramoSancion[];
   dias_acude: string;
-  modalidad: ExpedienteSancion['modalidad'];
+  tareas_pac: string;
   fecha_documento: string;
 };
+
+const tramoVacio = (modalidad: TramoSancion['modalidad'] = 'EXPULSION'): TramoSancion => ({ desde: '', hasta: '', modalidad });
 
 const nuevoFormulario = (idAlumno = ''): Formulario => ({
   id_alumno: idAlumno,
   conducta_art37: 0,
-  fecha_desde: '',
-  fecha_hasta: '',
+  tramos: [tramoVacio()],
   dias_acude: '',
-  modalidad: 'EXPULSION',
+  tareas_pac: '',
   fecha_documento: hoyLocal(),
+});
+
+const formularioDe = (exp: ExpedienteSancion): Formulario => ({
+  id_expediente: exp.id_expediente,
+  id_alumno: exp.id_alumno,
+  conducta_art37: exp.conducta_art37,
+  tramos: tramosDeExpediente(exp).map((t) => ({ ...t })),
+  dias_acude: exp.dias_acude || '',
+  tareas_pac: exp.tareas_pac || '',
+  fecha_documento: exp.fecha_documento,
 });
 
 function fechaHoraCorta(iso?: string): string {
@@ -60,6 +73,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
   onResaltarExpedienteAtendido,
   abrirParaAlumno,
   onAbrirParaAlumnoAtendido,
+  onVerHistorial,
 }) => {
   const [formulario, setFormulario] = useState<Formulario | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
@@ -116,8 +130,16 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
     const f = formulario;
     if (!f.id_alumno) return setErrorForm('Elija el alumno o alumna.');
     if (!f.conducta_art37) return setErrorForm('Elija la conducta del artículo 37.');
-    if (!f.fecha_desde || !f.fecha_hasta) return setErrorForm('Indique las fechas de inicio y fin de la sanción.');
-    if (f.fecha_hasta < f.fecha_desde) return setErrorForm('La fecha final no puede ser anterior a la inicial.');
+    if (f.tramos.length === 0) return setErrorForm('Añada al menos un tramo de fechas.');
+    for (const [i, t] of f.tramos.entries()) {
+      const cual = f.tramos.length > 1 ? ` del tramo ${i + 1}` : '';
+      if (!t.desde || !t.hasta) return setErrorForm(`Indique las fechas de inicio y fin${cual}.`);
+      if (t.hasta < t.desde) return setErrorForm(`La fecha final${cual} no puede ser anterior a la inicial.`);
+    }
+    const tramos = [...f.tramos].sort((a, b) => a.desde.localeCompare(b.desde));
+    for (let i = 1; i < tramos.length; i++) {
+      if (tramos[i].desde <= tramos[i - 1].hasta) return setErrorForm('Hay tramos con días que se solapan. Revise las fechas.');
+    }
     if (!f.fecha_documento) return setErrorForm('Indique la fecha del documento.');
     const elegido = alumnoPorId.get(f.id_alumno);
     if (!f.id_expediente && elegido && (elegido.puntos_actuales ?? 0) > 0) {
@@ -126,10 +148,12 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
     const datos = {
       id_alumno: f.id_alumno,
       conducta_art37: f.conducta_art37,
-      fecha_desde: f.fecha_desde,
-      fecha_hasta: f.fecha_hasta,
+      fecha_desde: tramos[0].desde,
+      fecha_hasta: tramos.reduce((m, t) => (t.hasta > m ? t.hasta : m), tramos[0].hasta),
+      modalidad: tramos[0].modalidad,
+      tramos,
       dias_acude: f.dias_acude.trim(),
-      modalidad: f.modalidad,
+      tareas_pac: tramos.some((t) => t.modalidad === 'AULA_CONVIVENCIA') ? f.tareas_pac.trim() : '',
       fecha_documento: f.fecha_documento,
     };
     if (f.id_expediente) StorageService.actualizarExpediente(f.id_expediente, datos, currentUser.email);
@@ -151,19 +175,71 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
     }
   };
 
+  // Días de aula PAC (hasta hoy) con lo confirmado por el profesorado de guardia en cada hora
+  const resumenAulaPAC = (exp: ExpedienteSancion) => {
+    const tramosAula = tramosDeExpediente(exp).filter((t) => t.modalidad === 'AULA_CONVIVENCIA');
+    if (tramosAula.length === 0) return null;
+    const hoy = hoyLocal();
+    const registro = StorageService.getAsistenciaAulaPAC()[exp.id_expediente] || {};
+    const conRegistro = new Set(Object.keys(registro).map((k) => k.split('|')[0]));
+    const dias: string[] = [];
+    for (const t of tramosAula) {
+      for (let d = new Date(`${t.desde}T12:00:00`); ; d.setDate(d.getDate() + 1)) {
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (iso > t.hasta || iso > hoy || dias.length > 60) break;
+        // Días lectivos (sin fines de semana, salvo que alguien haya confirmado ese día)
+        if ((d.getDay() !== 0 && d.getDay() !== 6) || conRegistro.has(iso)) dias.push(iso);
+      }
+    }
+    return (
+      <div className="bg-violet-50/60 border border-violet-100 rounded-xl p-2.5 space-y-1.5 text-[11px]">
+        <div className="font-bold text-violet-900">Aula PAC: confirmación del profesorado de guardia</div>
+        {exp.tareas_pac?.trim() && <div className="text-slate-700 whitespace-pre-line"><strong>Tareas:</strong> {exp.tareas_pac}</div>}
+        {dias.length === 0 ? (
+          <div className="text-slate-500 italic">Todavía no ha empezado.</div>
+        ) : (
+          <ul className="space-y-1">
+            {dias.map((dia) => (
+              <li key={dia} className="flex flex-wrap items-center gap-1">
+                <span className="w-20 font-semibold text-slate-700">{new Date(`${dia}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'numeric' })}</span>
+                {HORAS_AULA_PAC.map((h) => {
+                  const c = registro[claveAsistencia(dia, h.clave)];
+                  return (
+                    <span key={h.clave} title={c ? `${c.presente ? 'Está' : 'No está'} · ${c.nombre || c.por}` : 'Sin confirmar'}
+                      className={`px-1.5 py-0.5 rounded font-bold ${c ? (c.presente ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800') : 'bg-white border border-slate-200 text-slate-400'}`}>
+                      {h.etiqueta} {c ? (c.presente ? '✓' : '✗') : '·'}
+                    </span>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
   const tarjeta = (exp: ExpedienteSancion) => {
     const alumno = alumnoPorId.get(exp.id_alumno);
     const hechos = TRAMITES_SANCION.filter((t) => exp.tramites[t.clave]?.hecho).length;
-    const modalidad = MODALIDADES_SANCION.find((m) => m.valor === exp.modalidad)?.etiqueta;
     return (
       <div key={exp.id_expediente} id={`exp-${exp.id_expediente}`} className={`border rounded-2xl p-4 space-y-3 transition-shadow ${exp.completado ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-amber-200'} ${resaltado === exp.id_expediente ? 'ring-4 ring-sky-300' : ''}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="text-sm font-bold text-slate-900">
               {nombreAlumno(exp.id_alumno)} <span className="font-medium text-slate-500">· {alumno ? etiquetaGrupo(alumno.grupo) : ''}</span>
+              {onVerHistorial && alumno && (
+                <button type="button" onClick={() => onVerHistorial(exp.id_alumno)}
+                  title="Ver la ficha y el historial del alumno/a"
+                  className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-sky-900 hover:underline cursor-pointer">
+                  <History className="w-3.5 h-3.5" /> Ver historial
+                </button>
+              )}
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
-              Del {fechaLarga(exp.fecha_desde)} al {fechaLarga(exp.fecha_hasta)} · {modalidad}
+              {tramosDeExpediente(exp).length > 1
+                ? resumenTramos(exp)
+                : <>Del {fechaLarga(exp.fecha_desde)} al {fechaLarga(exp.fecha_hasta)} · {MODALIDADES_SANCION.find((m) => m.valor === exp.modalidad)?.etiqueta}</>}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
               Art. 37.{exp.conducta_art37}: {textoConductaArt37(exp.conducta_art37)}
@@ -173,6 +249,8 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
             {exp.completado ? 'Trámites completados' : `Trámites: ${hechos}/${TRAMITES_SANCION.length}`}
           </span>
         </div>
+
+        {resumenAulaPAC(exp)}
 
         <ul className="grid gap-1.5">
           {TRAMITES_SANCION.map((t) => {
@@ -214,7 +292,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5" /> Marcar todos los trámites como completados
             </button>
           )}
-          <button type="button" onClick={() => { setErrorForm(null); setFormulario({ ...exp }); }}
+          <button type="button" onClick={() => { setErrorForm(null); setFormulario(formularioDe(exp)); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold cursor-pointer">
             <Pencil className="w-3.5 h-3.5" /> Editar datos
           </button>
@@ -251,7 +329,13 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
           <ul className="divide-y divide-rose-100">
             {pendientes.map((a) => (
               <li key={a.id_alumno} className="flex items-center justify-between gap-2 py-2">
-                <span className="text-xs text-rose-950 font-semibold">{a.apellidos}, {a.nombre} <span className="font-normal text-rose-700">· {etiquetaGrupo(a.grupo)}</span></span>
+                <span className="text-xs text-rose-950 font-semibold">
+                  {onVerHistorial ? (
+                    <button type="button" onClick={() => onVerHistorial(a.id_alumno)} title="Ver la ficha y el historial del alumno/a"
+                      className="font-semibold hover:underline cursor-pointer">{a.apellidos}, {a.nombre}</button>
+                  ) : <>{a.apellidos}, {a.nombre}</>}
+                  {' '}<span className="font-normal text-rose-700">· {etiquetaGrupo(a.grupo)}</span>
+                </span>
                 <button type="button" onClick={() => { setErrorForm(null); setFormulario(nuevoFormulario(a.id_alumno)); }}
                   className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold cursor-pointer">
                   Abrir expediente
@@ -314,32 +398,66 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
               </select>
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="font-semibold text-slate-700">Desde el</span>
-                <input type="date" className={campo} value={formulario.fecha_desde} onChange={(e) => setFormulario({ ...formulario, fecha_desde: e.target.value })} />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-semibold text-slate-700">Hasta el</span>
-                <input type="date" className={campo} value={formulario.fecha_hasta} onChange={(e) => setFormulario({ ...formulario, fecha_hasta: e.target.value })} />
-              </label>
+            <div className="space-y-2">
+              <span className="block font-semibold text-slate-700">Fechas de la sanción</span>
+              <p className="text-[11px] text-slate-500 -mt-1">
+                Si los días no son seguidos o la sanción es mixta (unos días en el aula y otros en casa), añada un tramo por cada parte.
+              </p>
+              {formulario.tramos.map((t, i) => {
+                const cambiar = (c: Partial<TramoSancion>) =>
+                  setFormulario({ ...formulario, tramos: formulario.tramos.map((x, j) => (j === i ? { ...x, ...c } : x)) });
+                return (
+                  <div key={i} className="border border-slate-200 rounded-xl p-2.5 space-y-2 bg-slate-50/60">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-600">{formulario.tramos.length > 1 ? `Tramo ${i + 1}` : 'Periodo'}</span>
+                      {formulario.tramos.length > 1 && (
+                        <button type="button" onClick={() => setFormulario({ ...formulario, tramos: formulario.tramos.filter((_, j) => j !== i) })}
+                          className="text-[11px] text-rose-700 hover:underline cursor-pointer">Quitar tramo</button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1">
+                        <span className="text-slate-600">Desde el</span>
+                        <input type="date" className={campo} value={t.desde}
+                          onChange={(e) => cambiar({ desde: e.target.value, hasta: t.hasta && t.hasta >= e.target.value ? t.hasta : e.target.value })} />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-slate-600">Hasta el</span>
+                        <input type="date" className={campo} value={t.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} />
+                      </label>
+                    </div>
+                    <label className="block space-y-1">
+                      <span className="text-slate-600">Durante esos días</span>
+                      <select className={campo} value={t.modalidad} onChange={(e) => cambiar({ modalidad: e.target.value as TramoSancion['modalidad'] })}>
+                        {MODALIDADES_SANCION.map((m) => (
+                          <option key={m.valor} value={m.valor}>{m.textoParte.charAt(0).toUpperCase() + m.textoParte.slice(1)}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                );
+              })}
+              <button type="button"
+                onClick={() => setFormulario({ ...formulario, tramos: [...formulario.tramos, tramoVacio(formulario.tramos[formulario.tramos.length - 1]?.modalidad)] })}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded-lg font-semibold cursor-pointer">
+                <Plus className="w-3.5 h-3.5" /> Añadir otro tramo de fechas
+              </button>
             </div>
+
+            {formulario.tramos.some((t) => t.modalidad === 'AULA_CONVIVENCIA') && (
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-700">Tareas a realizar en el aula PAC (opcional)</span>
+                <textarea className={campo} rows={3} placeholder="Ej.: actividades de Matemáticas del tema 4 y ficha de reflexión"
+                  value={formulario.tareas_pac} onChange={(e) => setFormulario({ ...formulario, tareas_pac: e.target.value })} />
+                <span className="text-[11px] text-slate-500">Las ve el profesorado de guardia en Aula PAC, donde confirma cada hora si el alumno/a está.</span>
+              </label>
+            )}
 
             <label className="block space-y-1">
               <span className="font-semibold text-slate-700">Acudiendo al centro el (opcional)</span>
               <input type="text" className={campo} placeholder="Ej.: viernes 16 de octubre y miércoles 21 de octubre"
                 value={formulario.dias_acude} onChange={(e) => setFormulario({ ...formulario, dias_acude: e.target.value })} />
               <span className="text-[11px] text-slate-500">Si se deja vacío, esa parte no aparece en el documento.</span>
-            </label>
-
-            <label className="block space-y-1">
-              <span className="font-semibold text-slate-700">Durante la sanción</span>
-              <select className={campo} value={formulario.modalidad}
-                onChange={(e) => setFormulario({ ...formulario, modalidad: e.target.value as ExpedienteSancion['modalidad'] })}>
-                {MODALIDADES_SANCION.map((m) => (
-                  <option key={m.valor} value={m.valor}>{m.textoParte.charAt(0).toUpperCase() + m.textoParte.slice(1)}</option>
-                ))}
-              </select>
             </label>
 
             <label className="block space-y-1">

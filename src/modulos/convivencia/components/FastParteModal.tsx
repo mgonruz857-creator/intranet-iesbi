@@ -43,7 +43,8 @@ import {
   medidasInmediatasPermitidas,
   obtenerTipificacionNormativa,
   calcularPuntosInfraccion,
-  esGrupoInformatica
+  esGrupoInformatica,
+  regimenPuntosGrupo
 } from '../data/rofCatalog';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
@@ -207,6 +208,8 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
     const grp = selectedAlumno ? selectedAlumno.grupo : selectedGrupo;
     return esGrupoInformatica(grp);
   }, [selectedAlumno, selectedGrupo]);
+  // Régimen especial de puntos del grupo (FP Básica o ciclos de FP), o null
+  const regimen = useMemo(() => regimenPuntosGrupo(selectedAlumno ? selectedAlumno.grupo : selectedGrupo), [selectedAlumno, selectedGrupo]);
 
   // Definición de la conducta seleccionada
   const selectedConductaDef = useMemo(() => {
@@ -693,7 +696,7 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
             >
               <div>CONDUCTAS LEVES</div>
               <div className={`text-[10px] font-normal ${activeTabTipo === 'LEVE' ? 'text-sky-100' : 'text-slate-400'}`}>
-                {isInfGroup ? 'Régimen INF (-6 / -7 pts)' : 'Art. 34 (-2 / -3 pts)'}
+                {regimen ? regimen.leves : 'Art. 34 (-2 / -3 pts)'}
               </div>
             </button>
 
@@ -708,7 +711,7 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
             >
               <div>CONDUCTAS GRAVES</div>
               <div className={`text-[10px] font-normal ${activeTabTipo === 'GRAVE' ? 'text-rose-100' : 'text-slate-400'}`}>
-                {isInfGroup ? 'Régimen INF (Siempre -10 pts)' : 'Art. 37 / Móvil (0 a -10 pts)'}
+                {regimen ? regimen.graves : 'Art. 37 / Móvil (0 a -10 pts)'}
               </div>
             </button>
 
@@ -729,14 +732,12 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
           </div>
 
           {/* Aviso normativo si pertenece a 1º INF / 2º INF */}
-          {isInfGroup && (
+          {regimen && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs flex items-start gap-2.5 text-amber-950">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="font-bold">Reglamento Específico Ciclo Informática (1º INF / 2º INF):</strong>
-                <p className="mt-0.5 text-[11px] text-amber-800 leading-relaxed">
-                  Conforme a la normativa del departamento, las faltas <strong>leves detraen +4 puntos adicionales</strong> (baremo estándar + 4), y <strong>todas las faltas graves se penalizan con 10 puntos</strong> (saldo cero).
-                </p>
+                <strong className="font-bold">Puntos propios de este grupo:</strong>
+                <p className="mt-0.5 text-[11px] text-amber-800 leading-relaxed">{regimen.explicacion}</p>
               </div>
             </div>
           )}
@@ -791,7 +792,7 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
           </div>
 
           {/* Caso especial V0: GRA-SALUD con elección manual entre 5 o 10 puntos */}
-          {selectedConductaCodigo === 'GRA-SALUD' && (
+          {selectedConductaCodigo === 'GRA-SALUD' && !regimen && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs flex items-center justify-between">
               <span className="font-semibold text-amber-900">
                 Puntuación manual para GRA-SALUD (V0):

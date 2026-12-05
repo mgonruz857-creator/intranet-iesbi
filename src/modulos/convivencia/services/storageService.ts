@@ -4,7 +4,7 @@
  */
 
 import { TRAMITES_SANCION } from '../data/sancionesArt37';
-import { ExpedienteSancion, ClaveTramiteSancion, Alumno, Profesor, Sancion, Compensacion, AuditLog, DriveSyncStatus, GrupoEducativo, UnidadInstitucionalConfig, MovimientoPuntos, CursoAcademicoArchivo, InfoCursoAcademico, RoleUsuario } from '../types/convivencia';
+import { ExpedienteSancion, AsistenciaAulaPAC, ClaveTramiteSancion, Alumno, Profesor, Sancion, Compensacion, AuditLog, DriveSyncStatus, GrupoEducativo, UnidadInstitucionalConfig, MovimientoPuntos, CursoAcademicoArchivo, InfoCursoAcademico, RoleUsuario } from '../types/convivencia';
 import { ALUMNOS_INICIALES, PROFESORES_INICIALES, SANCIONES_INICIALES, COMPENSACIONES_INICIALES, AUDIT_LOGS_INICIALES, MOVIMIENTOS_INICIALES } from '../data/seedData';
 import { ProfesorImportRow, parsearTextoOcsvProfesores } from './odsImportService';
 import { ES_ENTORNO_PRUEBAS, CUENTA_DRIVE, CARPETA_DRIVE_ID, NOMBRE_UNIDAD_DRIVE } from '../config/entorno';
@@ -70,6 +70,7 @@ let memoryPendingSyncProfesores: string[] = [];
 let memoryPendingSyncAlumnos: string[] = [];
 let memoryPendingSyncCompensaciones: string[] = [];
 let memoryExpedientes: ExpedienteSancion[] = [];
+let memoryAsistenciaAulaPAC: Record<string, AsistenciaAulaPAC> = {};
 let memoryDeletedExpedientes: string[] = [];
 let memoryPendingSyncExpedientes: string[] = [];
 // Saldos que el alumnado tenía en la versión anterior de la app (los anota el servidor al actualizarse)
@@ -197,6 +198,7 @@ export class StorageService {
     memoryPendingSyncAlumnos = [];
     memoryPendingSyncCompensaciones = [];
     memoryExpedientes = [];
+    memoryAsistenciaAulaPAC = {};
     memoryDeletedExpedientes = [];
     memoryPendingSyncExpedientes = [];
     memorySaldosAntesV2 = null;
@@ -1341,6 +1343,15 @@ export class StorageService {
     return [...memoryExpedientes];
   }
 
+  /** Asistencia al aula PAC por expediente (la guarda el servidor; solo cambia con la acción asistenciaAulaPAC). */
+  static getAsistenciaAulaPAC(): Record<string, AsistenciaAulaPAC> {
+    return memoryAsistenciaAulaPAC;
+  }
+
+  static saveAsistenciaAulaPAC(todo: Record<string, AsistenciaAulaPAC>): void {
+    memoryAsistenciaAulaPAC = todo && typeof todo === 'object' ? { ...todo } : {};
+  }
+
   static saveExpedientes(lista: ExpedienteSancion[]): void {
     memoryExpedientes = [...lista];
     this.touchLocalWriteTimestamp();
@@ -1408,7 +1419,7 @@ export class StorageService {
 
   /** Abre un expediente de sanción para un alumno (Jefatura/Convivencia). */
   static crearExpediente(
-    datos: Pick<ExpedienteSancion, 'id_alumno' | 'conducta_art37' | 'fecha_desde' | 'fecha_hasta' | 'dias_acude' | 'modalidad' | 'fecha_documento'>,
+    datos: Pick<ExpedienteSancion, 'id_alumno' | 'conducta_art37' | 'fecha_desde' | 'fecha_hasta' | 'dias_acude' | 'modalidad' | 'fecha_documento'> & Partial<Pick<ExpedienteSancion, 'tramos'>>,
     usuarioEmail: string
   ): ExpedienteSancion {
     const ahora = new Date().toISOString();
@@ -1427,9 +1438,13 @@ export class StorageService {
         guardado_seneca: { ...vacio },
       },
       completado: false,
+      // Desde el 05/12/2026, abrir el expediente devuelve al alumno a 10 puntos (decisión de Miguel Ángel;
+      // los expedientes anteriores no llevan esta marca y no cambian los puntos)
+      recupera_puntos: true,
     };
     this.saveExpedientes([exp, ...this.getExpedientes()]);
     this.addPendingSyncExpedienteId(exp.id_expediente);
+    this.recalcularPuntosAlumnos(exp.id_alumno);
     const al = this.getAlumnos().find(a => a.id_alumno === datos.id_alumno);
     this.addAuditLog(usuarioEmail, 'ACTUALIZACION_SISTEMA', `ExpedienteSancion/${exp.id_expediente}`,
       `Expediente de sanción abierto para ${al ? `${al.nombre} ${al.apellidos} (${al.grupo})` : datos.id_alumno}.`);
@@ -1487,7 +1502,9 @@ export class StorageService {
   }
 
   static eliminarExpediente(id: string, usuarioEmail: string): void {
+    const borrado = this.getExpedientes().find(e => e.id_expediente === id);
     this.saveExpedientes(this.getExpedientes().filter(e => e.id_expediente !== id));
+    if (borrado?.recupera_puntos) this.recalcularPuntosAlumnos(borrado.id_alumno);
     this.saveDeletedExpedienteIds([...this.getDeletedExpedienteIds(), id]);
     this.addPendingSyncExpedienteId(id);
     this.addAuditLog(usuarioEmail, 'ACTUALIZACION_SISTEMA', `ExpedienteSancion/${id}`, 'Expediente de sanción eliminado.');
@@ -1562,7 +1579,7 @@ export class StorageService {
   }
 
   static getMovimientosPorAlumno(idAlumno: string): MovimientoPuntos[] {
-    return calcularCarnet(idAlumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(idAlumno)).movimientos;
+    return calcularCarnet(idAlumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(idAlumno), this.getExpedientes()).movimientos;
   }
 
   static registrarMovimiento(movData: Omit<MovimientoPuntos, 'id_movimiento'>): MovimientoPuntos {
@@ -1761,7 +1778,7 @@ export class StorageService {
     countSanciones: number;
     estado: Alumno['estado'];
   } {
-    const r = calcularCarnet(idAlumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(idAlumno));
+    const r = calcularCarnet(idAlumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(idAlumno), this.getExpedientes());
     return {
       saldoActual: r.saldo,
       totalPuntosPerdidos: r.totalPuntosPerdidos,
@@ -1780,7 +1797,7 @@ export class StorageService {
     if (!target) {
       return { saldoAnterior: 10, saldoResultante: 10 };
     }
-    const r = calcularCarnet(target.id_alumno, sanciones, this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(target.id_alumno));
+    const r = calcularCarnet(target.id_alumno, sanciones, this.getCompensaciones(), hoyLocal(), this.grupoDeAlumno(target.id_alumno), this.getExpedientes());
     return r.saldosPorSancion.get(idSancion) || { saldoAnterior: 10, saldoResultante: 10 };
   }
 
@@ -1852,7 +1869,7 @@ export class StorageService {
     this.saveSanciones(sanciones);
 
     // Saldos reales antes/después de este parte según el orden cronológico
-    const tramo = calcularCarnet(alumno.id_alumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), alumno.grupo).saldosPorSancion.get(idSancion);
+    const tramo = calcularCarnet(alumno.id_alumno, this.getActiveSanciones(), this.getCompensaciones(), hoyLocal(), alumno.grupo, this.getExpedientes()).saldosPorSancion.get(idSancion);
     if (tramo) {
       nuevaSancion.saldo_anterior = tramo.saldoAnterior;
       nuevaSancion.saldo_resultante = tramo.saldoResultante;
@@ -1895,6 +1912,7 @@ export class StorageService {
     const alumnos = this.getAlumnos();
     const activeSanciones = this.getActiveSanciones();
     const compensaciones = this.getCompensaciones();
+    const expedientesCarnet = this.getExpedientes();
     const hoy = hoyLocal();
 
     let modificado = false;
@@ -1906,7 +1924,7 @@ export class StorageService {
         return alumno;
       }
 
-      const r = calcularCarnet(alumno.id_alumno, activeSanciones, compensaciones, hoy, alumno.grupo);
+      const r = calcularCarnet(alumno.id_alumno, activeSanciones, compensaciones, hoy, alumno.grupo, expedientesCarnet);
       const nuevoEstado: Alumno['estado'] = alumno.estado === 'BAJA' ? 'BAJA' : estadoPorSaldo(r.saldo);
 
       if (alumno.puntos_actuales !== r.saldo || alumno.historial_sanciones_count !== r.countSanciones || alumno.estado !== nuevoEstado) {

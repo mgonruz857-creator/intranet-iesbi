@@ -3,7 +3,7 @@
  * y textos del parte de sanción, tal como los usa el IES Blas Infante.
  */
 
-import { ClaveTramiteSancion, ModalidadSancion } from '../types/convivencia';
+import { ClaveTramiteSancion, ExpedienteSancion, ModalidadSancion, TramoSancion } from '../types/convivencia';
 
 export const CONDUCTAS_ART37: { numero: number; texto: string }[] = [
   { numero: 1, texto: 'La agresión física contra cualquier miembro de la comunidad educativa.' },
@@ -23,13 +23,14 @@ export function textoConductaArt37(numero: number): string {
   return CONDUCTAS_ART37.find((c) => c.numero === numero)?.texto || '';
 }
 
-export const MODALIDADES_SANCION: { valor: ModalidadSancion; etiqueta: string; textoParte: string }[] = [
+export const MODALIDADES_SANCION: { valor: ModalidadSancion; etiqueta: string; corta: string; textoParte: string }[] = [
   {
     valor: 'AULA_CONVIVENCIA',
     etiqueta: 'Aula de Convivencia o Departamento de Orientación',
+    corta: 'Aula de convivencia',
     textoParte: 'permanecerá en el aula de Convivencia o en el Departamento de Orientación',
   },
-  { valor: 'EXPULSION', etiqueta: 'Expulsión a casa', textoParte: 'será expulsado/a a casa' },
+  { valor: 'EXPULSION', etiqueta: 'Expulsión a casa', corta: 'En casa', textoParte: 'será expulsado/a a casa' },
 ];
 
 export const TRAMITES_SANCION: { clave: ClaveTramiteSancion; etiqueta: string }[] = [
@@ -48,3 +49,34 @@ export const AVISO_CUSTODIA =
 
 export const AVISO_RECLAMACION =
   'Ante esta Resolución, el/la alumno/a, así como sus padres, madres o tutores/as legales, podrá presentar en el plazo de dos días lectivos, contados a partir de la fecha en que se comunique el acuerdo de corrección o medida disciplinaria, una reclamación contra la misma, ante quien la impuso.';
+
+/** Tramos de un expediente, ordenados por fecha (los antiguos, sin tramos, tienen uno solo). */
+export function tramosDeExpediente(exp: Pick<ExpedienteSancion, 'tramos' | 'fecha_desde' | 'fecha_hasta' | 'modalidad'>): TramoSancion[] {
+  const lista = Array.isArray(exp.tramos) && exp.tramos.length > 0
+    ? exp.tramos.filter((t) => t && t.desde && t.hasta)
+    : [{ desde: exp.fecha_desde, hasta: exp.fecha_hasta, modalidad: exp.modalidad }];
+  return [...lista].sort((a, b) => (a.desde || '').localeCompare(b.desde || ''));
+}
+
+/** ¿Está el alumno sancionado en el aula (aula PAC / convivencia) ese día (YYYY-MM-DD)? */
+export function enAulaElDia(exp: ExpedienteSancion, dia: string): boolean {
+  return tramosDeExpediente(exp).some((t) => t.modalidad === 'AULA_CONVIVENCIA' && t.desde <= dia && dia <= t.hasta);
+}
+
+export function etiquetaModalidad(m: ModalidadSancion, corta = false): string {
+  const x = MODALIDADES_SANCION.find((y) => y.valor === m);
+  return (corta ? x?.corta : x?.etiqueta) || m;
+}
+
+/** '2026-12-09' → '9/12' */
+function diaCorto(iso: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${parseInt(m[2], 10)}/${parseInt(m[1], 10)}` : iso || '';
+}
+
+/** Resumen corto de los tramos para las tarjetas: «9/12–11/12 Aula de convivencia · 14/12 En casa». */
+export function resumenTramos(exp: ExpedienteSancion): string {
+  return tramosDeExpediente(exp)
+    .map((t) => `${t.desde === t.hasta ? diaCorto(t.desde) : `${diaCorto(t.desde)}–${diaCorto(t.hasta)}`} ${etiquetaModalidad(t.modalidad, true)}`)
+    .join(' · ');
+}

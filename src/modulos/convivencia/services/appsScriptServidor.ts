@@ -690,6 +690,67 @@ function marcarTutoriaVista(req) {
   return { ok: true, grupo: grupo, vistos: claves };
 }
 
+// ------------------------------------------------------------------ Aula PAC: alumnado sancionado
+//
+// Desde el 05/12/2026 un expediente de sanción puede tener varios tramos (fechas discontinuas, sanciones
+// mixtas aula/casa). Los días de un tramo en el aula (AULA_CONVIVENCIA = aula PAC), el profesorado de guardia
+// confirma en cada hora (1ª a 6ª) si el alumno está o no. Se guarda aparte del expediente
+// (asistencia_aula_pac, solo la cambia esta acción), para que Jefatura, al editar el expediente, no lo pise.
+
+var HORAS_AULA_PAC = ['1', '2', '3', '4', '5', '6'];
+
+function tramosExpediente(e) {
+  var t = (Array.isArray(e.tramos) && e.tramos.length) ? e.tramos : [{ desde: e.fecha_desde, hasta: e.fecha_hasta, modalidad: e.modalidad }];
+  return t.filter(function (x) { return x && x.desde && x.hasta; });
+}
+
+function enAulaPACElDia(e, dia) {
+  return tramosExpediente(e).some(function (t) { return t.modalidad === 'AULA_CONVIVENCIA' && t.desde <= dia && dia <= t.hasta; });
+}
+
+function hoyMadrid() {
+  return Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyy-MM-dd');
+}
+
+/** { id_expediente, hora: '1'..'6', presente: true | false | null (deshacer), fecha (solo Jefatura) } */
+function asistenciaAulaPAC(req) {
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 25000);
+  try {
+    var db = leerDb(true);
+    var s = sesion(req.token, db);
+    var dia = hoyMadrid();
+    if (req.fecha && req.fecha !== dia) {
+      if (!s.admin) fallo('PROHIBIDO', 'Solo se puede confirmar la asistencia de hoy.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.fecha))) fallo('DATOS', 'Fecha no válida.');
+      dia = String(req.fecha);
+    }
+    var hora = String(req.hora || '');
+    if (HORAS_AULA_PAC.indexOf(hora) < 0) fallo('DATOS', 'Hora no válida.');
+    var exp = null;
+    (db.expedientes_sancion || []).forEach(function (e) { if (e && e.id_expediente === req.id_expediente) exp = e; });
+    if (!exp) fallo('NO_ENCONTRADO', 'El expediente ya no existe.');
+    if (!enAulaPACElDia(exp, dia)) fallo('DATOS', 'Este alumno/a no tiene sanción en el aula PAC ese día.');
+    var todo = db.asistencia_aula_pac || {};
+    var delExp = todo[exp.id_expediente] || {};
+    var clave = dia + '|' + hora;
+    var previo = delExp[clave];
+    if (req.presente === null || req.presente === undefined) {
+      if (previo && previo.por !== s.email && !s.admin) fallo('PROHIBIDO', 'Solo quien lo marcó o Jefatura puede deshacerlo.');
+      delete delExp[clave];
+    } else {
+      delExp[clave] = { presente: !!req.presente, por: s.email,
+        nombre: ((s.prof.nombre || '') + ' ' + (s.prof.apellidos || '')).trim(), fecha: new Date().toISOString() };
+    }
+    todo[exp.id_expediente] = delExp;
+    db.asistencia_aula_pac = todo;
+    escribirDb(db);
+    return { ok: true, id_expediente: exp.id_expediente, asistencia: delExp, timestamp: db.timestamp };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // ------------------------------------------------------------------ Resumen diario para tutores
 
 /**
@@ -937,6 +998,7 @@ function doPost(e) {
       case 'estadoClaves': return salida(estadoClaves(req));
       case 'tutoriaVistos': return salida(tutoriaVistos(req));
       case 'marcarTutoriaVista': return salida(marcarTutoriaVista(req));
+      case 'asistenciaAulaPAC': return salida(asistenciaAulaPAC(req));
       case 'valeIntranet': return salida(valeIntranet(req));
       case 'perfilIntranet': return salida(perfilIntranet(req));
       case 'guardarMiPerfil': return salida(guardarMiPerfil(req));
@@ -2330,8 +2392,24 @@ function vistaDocente(db, prof) {
     if (deMiTutoria[c.id_alumno]) return c;
     return soloCampos(c, ['id_compensacion', 'timestamp', 'id_alumno', 'puntos_recuperados', 'fecha_completada']);
   });
-  // Expedientes de sanción: solo los del alumnado de su tutoría
-  d.expedientes_sancion = (d.expedientes_sancion || []).filter(function (e) { return deMiTutoria[e.id_alumno]; });
+  // Expedientes de sanción: completos los del alumnado de su tutoría. Del resto, solo lo imprescindible:
+  // la apertura de los que devuelven los 10 puntos (para que su app calcule bien el carnet) y, si el alumno
+  // está hoy en el aula PAC por sanción, sus fechas y tareas (para el profesorado de guardia). 05/12/2026.
+  var asistencia = todo.asistencia_aula_pac || {};
+  d.asistencia_aula_pac = {};
+  d.expedientes_sancion = (d.expedientes_sancion || []).map(function (e) {
+    if (!e || !e.id_expediente) return null;
+    var enAula = enAulaPACElDia(e, hoy);
+    if (enAula && asistencia[e.id_expediente]) d.asistencia_aula_pac[e.id_expediente] = asistencia[e.id_expediente];
+    if (deMiTutoria[e.id_alumno]) return e;
+    if (!enAula && !e.recupera_puntos) return null;
+    var c = soloCampos(e, ['id_expediente', 'id_alumno', 'fecha_creacion', 'timestamp', 'recupera_puntos', 'completado']);
+    c.tramites = {};
+    if (enAula) {
+      ['fecha_desde', 'fecha_hasta', 'modalidad', 'tramos', 'tareas_pac'].forEach(function (k) { if (e[k] !== undefined) c[k] = e[k]; });
+    }
+    return c;
+  }).filter(function (e) { return !!e; });
   d.audit_logs = [];
   return d;
 }
@@ -2394,7 +2472,8 @@ function guardar(req) {
 // Datos que solo gestiona el servidor: nunca se toman de lo que envía la app
 var CLAVES_SERVIDOR = ['credenciales_profesores', 'credenciales_v1_alternativas', 'reset_credenciales_emails',
   'migracion_v2', 'saldos_antes_v2', 'horarios', 'permisos_intranet', 'horarios_pendientes', 'sustituciones',
-  'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes'];
+  'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes',
+  'asistencia_aula_pac'];
 
 /**
  * Lista de lo que la app dice haber cambiado (entrada.cambios). Si existe, de lo demás se conserva

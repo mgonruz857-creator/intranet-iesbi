@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { PartesPorDocentePanel } from './PartesPorDocentePanel';
+import { RankingDisruptivos } from './RankingDisruptivos';
 import { 
   BarChart3, 
   MapPin, 
@@ -1628,6 +1629,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 7b. LOS 20 ALUMNOS/AS MÁS DISRUPTIVOS DEL CURSO ELEGIDO */}
+      <RankingDisruptivos
+        sanciones={datasetYearA}
+        alumnos={alumnos}
+        etiquetaCurso={`Curso ${selectedYear}`}
+        onVerAlumno={onNavigateToCarnet ? (id) => onNavigateToCarnet(id) : undefined}
+      />
 
       {/* 8. PARTES POR DOCENTE (semana, mes o curso elegido arriba) */}
       <PartesPorDocentePanel

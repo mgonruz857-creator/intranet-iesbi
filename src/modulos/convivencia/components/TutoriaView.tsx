@@ -6,7 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { Users, Phone, Printer, ChevronDown, ChevronUp, AlertTriangle, School } from 'lucide-react';
 import { Alumno, Compensacion, ExpedienteSancion, Profesor, Sancion, LISTA_GRUPOS_OFICIALES } from '../types/convivencia';
-import { TRAMITES_SANCION, MODALIDADES_SANCION, textoConductaArt37 } from '../data/sancionesArt37';
+import { TRAMITES_SANCION, MODALIDADES_SANCION, textoConductaArt37, tramosDeExpediente, resumenTramos } from '../data/sancionesArt37';
 import { fechaLarga } from '../utils/parteSancionPdf';
 import { historicoSancionesPorAlumno, historicoDe } from '../services/carnetPuntos';
 import { CATALOGO_CONDUCTAS_V0, MATRIZ_ROF_CATALOG } from '../data/rofCatalog';
@@ -173,7 +173,9 @@ export const TutoriaView: React.FC<TutoriaViewProps> = ({ currentUser, alumnos, 
                     </span>
                   </div>
                   <div className="text-slate-600">
-                    Del {fechaLarga(e.fecha_desde)} al {fechaLarga(e.fecha_hasta)} · {MODALIDADES_SANCION.find((m) => m.valor === e.modalidad)?.etiqueta}
+                    {tramosDeExpediente(e).length > 1
+                      ? resumenTramos(e)
+                      : <>Del {fechaLarga(e.fecha_desde)} al {fechaLarga(e.fecha_hasta)} · {MODALIDADES_SANCION.find((m) => m.valor === e.modalidad)?.etiqueta}</>}
                   </div>
                   <div className="text-slate-500">Art. 37.{e.conducta_art37}: {textoConductaArt37(e.conducta_art37)}</div>
                   <ul className="text-slate-600 grid sm:grid-cols-2 gap-x-4">

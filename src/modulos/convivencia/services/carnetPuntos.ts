@@ -17,6 +17,8 @@
  *    Solo para la ESO: el alumnado de FP Básica, ciclos de FP y Bachillerato deja de recuperar desde
  *    el día siguiente a FECHA_FIN_RECUPERACION_NO_ESO (decisión de Miguel Ángel 12/11/2026). Lo que ya
  *    había recuperado hasta ese día se mantiene (no es retroactivo).
+ *  - Expediente de sanción abierto desde el 05/12/2026 (marca `recupera_puntos`): en el momento en que se
+ *    abre, el alumno vuelve a 10 puntos (decisión de Miguel Ángel 05/12/2026). Los anteriores no cuentan.
  */
 
 import { Sancion, Compensacion, MovimientoPuntos, ExpedienteSancion } from '../types/convivencia';
@@ -83,9 +85,10 @@ export function hoyLocal(): string {
 interface Evento {
   t: number; // minutos desde época (día * 1440 + minuto del día)
   orden: string; // desempate estable
-  tipo: 'PARTE' | 'MEDIDA';
+  tipo: 'PARTE' | 'MEDIDA' | 'EXPEDIENTE';
   sancion?: Sancion;
   compensacion?: Compensacion;
+  expediente?: ExpedienteSancion;
 }
 
 const mismoAlumno = (a?: string, b?: string) =>
@@ -102,7 +105,8 @@ export function calcularCarnet(
   sanciones: Sancion[],
   compensaciones: Compensacion[],
   hasta: string = hoyLocal(),
-  grupo?: string
+  grupo?: string,
+  expedientes: ExpedienteSancion[] = []
 ): ResultadoCarnet {
   const diaFinRecuperacion = recuperaSemanalmente(grupo) ? Infinity : diaDeFecha(FECHA_FIN_RECUPERACION_NO_ESO);
   const eventos: Evento[] = [];
@@ -132,6 +136,20 @@ export function calcularCarnet(
       orden: `${c.timestamp || ''}|${c.id_compensacion}`,
       tipo: 'MEDIDA',
       compensacion: c,
+    });
+  }
+
+  for (const e of expedientes) {
+    if (!e || !e.id_expediente || !e.recupera_puntos || !mismoAlumno(e.id_alumno, idAlumno)) continue;
+    const ts = new Date(e.fecha_creacion || '');
+    if (isNaN(ts.getTime())) continue;
+    // Hora local de apertura (como los partes)
+    const dia = diaDeFecha(`${ts.getFullYear()}-${String(ts.getMonth() + 1).padStart(2, '0')}-${String(ts.getDate()).padStart(2, '0')}`);
+    eventos.push({
+      t: dia * MIN_POR_DIA + ts.getHours() * 60 + ts.getMinutes(),
+      orden: `${e.fecha_creacion}|${e.id_expediente}`,
+      tipo: 'EXPEDIENTE',
+      expediente: e,
     });
   }
 
@@ -200,6 +218,22 @@ export function calcularCarnet(
         saldo_anterior: anterior,
         saldo_resultante: saldo,
         detalles: s.descripcion_hechos,
+      });
+    } else if (ev.tipo === 'EXPEDIENTE' && ev.expediente) {
+      const e = ev.expediente;
+      const anterior = saldo;
+      saldo = SALDO_MAXIMO;
+      totalPuntosRecuperados += saldo - anterior;
+      movimientos.push({
+        id_movimiento: `expediente-${e.id_expediente}`,
+        id_alumno: idAlumno,
+        fecha: fechaDeDia(Math.floor(ev.t / MIN_POR_DIA)),
+        tipo: 'EXPEDIENTE_SANCION',
+        conducta_titulo: 'Expediente de sanción abierto: recupera los 10 puntos',
+        puntos: saldo - anterior,
+        profesor_nombre: (e.creado_por || 'Jefatura').split('@')[0],
+        saldo_anterior: anterior,
+        saldo_resultante: saldo,
       });
     } else if (ev.tipo === 'MEDIDA' && ev.compensacion && esAjusteManual(ev.compensacion)) {
       const c = ev.compensacion;
@@ -308,7 +342,7 @@ export function historicoSancionesPorAlumno(
   const resultado = new Map<string, HistoricoSancionesAlumno>();
   for (const [k, ps] of partes) {
     const id = ids.get(k) || k;
-    const r = calcularCarnet(id, ps, medidas.get(k) || [], hasta, grupoDe ? grupoDe(id) : undefined);
+    const r = calcularCarnet(id, ps, medidas.get(k) || [], hasta, grupoDe ? grupoDe(id) : undefined, expedientes);
     if (r.vecesSaldoCero > 0) resultado.set(k, { sanciones: 0, vecesSaldoCero: r.vecesSaldoCero });
   }
   for (const e of expedientes) {

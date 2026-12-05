@@ -212,3 +212,18 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       defecto para lo que no casa) o «no es un grupo» ('-'; un '' guardado antes cuenta como sin elegir). Guardias 1.9.0 los
       trata como grupos independientes y nunca como conflictivos (decisión suya). El servidor central no los manda a Salidas
       ni a Convivencia. Hay que pegar Intranet.gs y Guardias.gs (nueva versión) y volver a subir el PDF de horarios.
+- [x] 05/12: **Convivencia, sanciones y expedientes** (10 peticiones de Miguel Ángel, decisiones suyas del mismo día):
+      expedientes con **varios tramos** (fechas discontinuas y sanciones mixtas aula/casa; `tramos` en el expediente,
+      `fecha_desde/fecha_hasta/modalidad` siguen siendo el primero/último para lo antiguo; el PDF los enumera); **al abrir un
+      expediente el alumno vuelve a 10 puntos**, solo los abiertos desde ahora (marca `recupera_puntos`; si se borra el
+      expediente, vuelve a lo que tenía); **ciclos de FP** (Frío/Calor): leves 4, graves 10, móvil entregado 0 (la FP Básica
+      sigue igual); **aula PAC = «Aula de Convivencia»**: Jefatura pone las tareas en el expediente y el profesorado de guardia
+      (cualquier docente, queda su nombre) confirma en Convivencia → Aula PAC, hora a hora, si está o no (acción nueva
+      `asistenciaAulaPAC`, datos aparte en `asistencia_aula_pac` para que guardar el expediente no los pise; Jefatura lo ve en
+      la tarjeta del expediente); ficha del alumno a 0 sin expediente: «Abrir expediente de sanción» en lugar de «Imponer
+      nuevo parte» y sin «Dar de baja»/«Eliminar»; aviso de la portada: los expedientes a los que solo falta Séneca salen como
+      número; Sanciones: «Ver historial» del alumno; historial con los expedientes intercalados entre los partes;
+      Estadísticas: los 20 alumnos más disruptivos (más partes de conducta, desempate por puntos). El profesorado sin
+      privilegios recibe solo la apertura de los expedientes nuevos (para calcular bien los puntos) y, de los que están hoy en
+      el aula PAC, fechas y tareas. Prueba nueva `pruebas/convivencia/sanciones_tramos_pac.test.mts`. Hay que pegar Intranet.gs
+      en PRUEBAS (nueva versión). Pendiente su sí para el centro.
