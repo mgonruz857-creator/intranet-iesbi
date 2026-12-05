@@ -233,3 +233,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       intranet, que veía la sesión cerrada. Ahora el cierre simulado (`AuthService.cierreSimulado`) no avisa ni al servidor.
 - [x] 05/12: En Estadísticas, pulsar un alumno (ranking y demás listas) abre su ficha encima, sin pasar al Carnet
       (`CarnetListView` con `soloFicha`); al cerrarla se sigue en Estadísticas.
+- [x] 05/12: Si se publica una versión nueva con la intranet abierta, al entrar en un módulo ya no se queda en blanco:
+      la descarga del módulo falla (archivo antiguo borrado) y la página se recarga sola una vez (`cargarModulo` en `src/App.tsx`).
