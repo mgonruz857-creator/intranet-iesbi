@@ -221,7 +221,7 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       (cualquier docente, queda su nombre) confirma en Convivencia → Aula PAC, hora a hora, si está o no (acción nueva
       `asistenciaAulaPAC`, datos aparte en `asistencia_aula_pac` para que guardar el expediente no los pise; Jefatura lo ve en
       la tarjeta del expediente); ficha del alumno a 0 sin expediente: «Abrir expediente de sanción» en lugar de «Imponer
-      nuevo parte» y sin «Dar de baja»/«Eliminar»; aviso de la portada: los expedientes a los que solo falta Séneca salen como
+      nuevo parte» y sin «Dar de baja»/«Eliminar» (tampoco salen al abrir la ficha desde otra pantalla: aviso, Sanciones, Estadísticas); aviso de la portada: los expedientes a los que solo falta Séneca salen como
       número (al pulsarlo se despliega la lista con enlace a cada expediente); Sanciones: «Ver historial» del alumno; historial con los expedientes intercalados entre los partes;
       Estadísticas: los 20 alumnos más disruptivos (más partes de conducta, desempate por puntos). El profesorado sin
       privilegios recibe solo la apertura de los expedientes nuevos (para calcular bien los puntos) y, de los que están hoy en

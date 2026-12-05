@@ -120,6 +120,9 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
 
   // Modal para ver la ficha completa del alumno (Saldo actual -> Últimos partes -> Histórico de movimientos)
   const [historyModalAlumno, setHistoryModalAlumno] = useState<Alumno | null>(null);
+  // Ficha abierta desde otra pantalla (aviso rojo, Sanciones, Estadísticas): solo consulta, sin dar de baja ni
+  // eliminar (decisión de Miguel Ángel, 05/12/2026); eso se hace desde la lista del Carnet o el Panel
+  const [fichaDesdeOtraPantalla, setFichaDesdeOtraPantalla] = useState(false);
 
   // Modal para Medida Educativa / Restaurativa (V0 - Sección 4)
   const [medidaModalAlumno, setMedidaModalAlumno] = useState<Alumno | null>(null);
@@ -165,6 +168,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
       const target = alumnos.find(a => a.id_alumno === focusedAlumnoId);
       if (target) {
         setHistoryModalAlumno(target);
+        setFichaDesdeOtraPantalla(true);
       }
     }
   }, [focusedAlumnoId, alumnos]);
@@ -808,7 +812,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <button
                     type="button"
-                    onClick={() => setHistoryModalAlumno(alumno)}
+                    onClick={() => { setFichaDesdeOtraPantalla(false); setHistoryModalAlumno(alumno); }}
                     className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
                   >
                     <History className="w-3.5 h-3.5" />
@@ -1235,7 +1239,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                       <span>Modificar Datos</span>
                     </button>
 
-                    {!fichaPendienteDeExpediente && (
+                    {!fichaPendienteDeExpediente && !fichaDesdeOtraPantalla && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1250,7 +1254,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                     </button>
                     )}
 
-                    {isAdmin && !fichaPendienteDeExpediente && (
+                    {isAdmin && !fichaPendienteDeExpediente && !fichaDesdeOtraPantalla && (
                       <button
                         type="button"
                         onClick={() => {
