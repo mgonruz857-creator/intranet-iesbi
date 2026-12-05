@@ -70,6 +70,8 @@ interface CarnetListViewProps {
   onAbrirExpediente?: (idExpediente: string) => void;
   /** Ir a Sanciones y abrir un expediente nuevo para ese alumno (a 0 puntos y sin expediente) */
   onNuevoExpediente?: (idAlumno: string) => void;
+  /** Solo la ficha del alumno enfocado, sin la lista (se abre encima de otra pantalla, p. ej. Estadísticas) */
+  soloFicha?: boolean;
 }
 
 // Filtros rápidos oficiales V0 (Página 4)
@@ -88,6 +90,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
   initialFilterGrupo,
   focusedAlumnoId,
   onClearFocusedAlumno,
+  soloFicha = false,
   onSelectAlumnoForParte,
   onPrintParte,
   onDataChanged,
@@ -485,6 +488,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {!soloFicha && (<>
       {/* Banner Principal V0 */}
       <div className="bg-white border border-sky-100 rounded-2xl p-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-sky-100">
@@ -910,6 +914,8 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
         )}
       </div>
 
+      </>)}
+
       {/* MODAL FICHA DEL ALUMNO (SALDO ACTUAL → ÚLTIMOS PARTES → HISTÓRICO DE MOVIMIENTOS) */}
       {historyModalAlumno && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -1262,6 +1268,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                   onClick={() => {
                     const id = historyModalAlumno.id_alumno;
                     setHistoryModalAlumno(null);
+                    if (onClearFocusedAlumno) onClearFocusedAlumno();
                     onSelectAlumnoForParte(id);
                   }}
                   className="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs"

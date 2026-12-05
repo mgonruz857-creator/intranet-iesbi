@@ -715,8 +715,10 @@ export default function App() {
           />
         )}
 
-        {isAdmin && currentView === 'carnet' && (
+        {/* En Estadísticas, la ficha del alumno se abre encima, sin salir de Estadísticas (soloFicha) */}
+        {isAdmin && (currentView === 'carnet' || (currentView === 'analitica' && carnetFocusedAlumnoId)) && (
           <CarnetListView
+            soloFicha={currentView !== 'carnet'}
             alumnos={alumnos}
             sanciones={sanciones}
             profesores={profesores}
@@ -823,8 +825,9 @@ export default function App() {
             profesores={profesores}
             compensaciones={compensaciones}
             onNavigateToCarnet={(idAlumno) => {
+              // Con alumno: su ficha se abre encima de Estadísticas; sin alumno: ir al Carnet
               if (idAlumno) setCarnetFocusedAlumnoId(idAlumno);
-              setCurrentView('carnet');
+              else setCurrentView('carnet');
             }}
           />
         )}

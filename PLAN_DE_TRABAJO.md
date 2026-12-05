@@ -231,3 +231,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       de la intranet). «Configurar Drive» sigue en el botón de Google Drive.
 - [x] 05/12: «Tests RGPD» ya no saca de la intranet: la prueba SEC-13 simula un cierre por inactividad y avisaba a la
       intranet, que veía la sesión cerrada. Ahora el cierre simulado (`AuthService.cierreSimulado`) no avisa ni al servidor.
+- [x] 05/12: En Estadísticas, pulsar un alumno (ranking y demás listas) abre su ficha encima, sin pasar al Carnet
+      (`CarnetListView` con `soloFicha`); al cerrarla se sigue en Estadísticas.
