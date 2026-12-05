@@ -4,7 +4,7 @@
  */
 
 import { AuthService } from './authService';
-import { StorageService } from './storageService';
+import { StorageService, UNIDAD_INSTITUCIONAL_OFICIAL } from './storageService';
 import { MATRIZ_ROF_CATALOG } from '../data/rofCatalog';
 import { Profesor, Alumno, Sancion, AuditLog } from '../types/convivencia';
 
@@ -316,7 +316,8 @@ export class SecurityTestRunner {
           StorageService.saveAuditLogs(logsPrevios);
           const lastLog = updatedLogs[0];
 
-          if (updatedLogs.length !== initialLogsCount + 1) {
+          // El registro guarda las 300 últimas entradas: si ya estaba lleno, el número no sube pero la nueva va la primera
+          if (updatedLogs.length !== Math.min(initialLogsCount + 1, 300)) {
             return {
               passed: false,
               message: 'Fallo: El registro de auditoría no incrementó el contador del log de seguridad.',
@@ -468,7 +469,8 @@ export class SecurityTestRunner {
         run: () => {
           const config = StorageService.getUnidadInstitucional();
           const expectedEmail = '14007180.aplicaciones@g.educaand.es';
-          const expectedFolder = '1UJBQCWfs9G9mu3N3F1wDjL_UJ__YhdTP';
+          // Carpeta oficial actual de la intranet (la de la antigua app de convivencia se migra sola a esta)
+          const expectedFolder = UNIDAD_INSTITUCIONAL_OFICIAL.folderId;
 
           if (config.email.toLowerCase() !== expectedEmail.toLowerCase()) {
             return {

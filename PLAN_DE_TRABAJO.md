@@ -235,3 +235,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       (`CarnetListView` con `soloFicha`); al cerrarla se sigue en Estadísticas.
 - [x] 05/12: Si se publica una versión nueva con la intranet abierta, al entrar en un módulo ya no se queda en blanco:
       la descarga del módulo falla (archivo antiguo borrado) y la página se recarga sola una vez (`cargarModulo` en `src/App.tsx`).
+- [x] 05/12: Tests RGPD: SEC-07 ya no falla cuando el registro de auditoría está lleno (guarda las 300 últimas entradas) y
+      SEC-11 compara con la carpeta oficial actual de la intranet, no con la de la antigua app de convivencia.
