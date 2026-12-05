@@ -623,7 +623,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => { setFiltroSenecaSanciones((n) => n + 1); setCurrentView('sanciones'); }}
-                    className="font-bold bg-sky-200 text-sky-950 hover:bg-white px-2 py-0.5 rounded-md cursor-pointer"
+                    className="font-bold text-sky-300 hover:text-white underline underline-offset-2 cursor-pointer"
                     title="Ver en Sanciones solo los expedientes que faltan por guardar en Séneca"
                   >
                     {expedientesPendientesSeneca.length === 1
