@@ -165,6 +165,8 @@ export default function App() {
   const [securityModalOpen, setSecurityModalOpen] = useState<boolean>(false);
   const [manualModalOpen, setManualModalOpen] = useState<boolean>(false);
   const [expulsionBannerDismissed, setExpulsionBannerDismissed] = useState<boolean>(false);
+  // Aviso: lista de los expedientes que solo esperan guardarse en Séneca (se despliega al pulsar el número)
+  const [verListaSeneca, setVerListaSeneca] = useState<boolean>(false);
   const [carnetInitialFilterEstado, setCarnetInitialFilterEstado] = useState<string>('TODOS');
   const [carnetFocusedAlumnoId, setCarnetFocusedAlumnoId] = useState<string | null>(null);
   const [inactivityWarningSeconds, setInactivityWarningSeconds] = useState<number | null>(null);
@@ -620,14 +622,34 @@ export default function App() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setCurrentView('sanciones')}
+                    onClick={() => setVerListaSeneca((v) => !v)}
+                    aria-expanded={verListaSeneca}
                     className="underline font-bold text-amber-200 hover:text-white cursor-pointer"
-                    title="Ir a Sanciones"
+                    title={verListaSeneca ? 'Ocultar la lista' : 'Ver la lista'}
                   >
                     {expedientesPendientesSeneca.length === 1
                       ? '1 expediente pendiente solo de guardar en Séneca'
                       : `${expedientesPendientesSeneca.length} expedientes pendientes solo de guardar en Séneca`}
-                  </button>.{' '}
+                    {verListaSeneca ? ' ▲' : ' ▼'}
+                  </button>
+                  {verListaSeneca && (
+                    <>
+                      {': '}
+                      {expedientesPendientesSeneca.map(({ exp, alumno }, idx) => (
+                        <span key={exp.id_expediente}>
+                          {idx > 0 && ', '}
+                          <button
+                            type="button"
+                            onClick={() => { setExpedienteResaltado(exp.id_expediente); setCurrentView('sanciones'); }}
+                            className="underline font-bold text-amber-200 hover:text-white cursor-pointer"
+                            title="Ir al expediente en Sanciones"
+                          >
+                            {alumno.nombre} {alumno.apellidos} ({alumno.grupo})
+                          </button>
+                        </span>
+                      ))}
+                    </>
+                  )}.{' '}
                 </>
               )}
               (Recordatorio: la app no impone expulsiones automáticas).
