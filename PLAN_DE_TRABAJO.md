@@ -222,10 +222,14 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       `asistenciaAulaPAC`, datos aparte en `asistencia_aula_pac` para que guardar el expediente no los pise; Jefatura lo ve en
       la tarjeta del expediente); ficha del alumno a 0 sin expediente: «Abrir expediente de sanción» en lugar de «Imponer
       nuevo parte» y sin «Dar de baja»/«Eliminar»; la ficha del alumno ya no ofrece «Dar de baja» ni «Eliminar» desde ningún sitio (se hace en Panel → Alumnado); aviso de la portada: los expedientes a los que solo falta Séneca salen como
-      número (en azul; al pulsarlo se va a Sanciones con solo esos expedientes); Sanciones: «Ver historial» del alumno; historial con los expedientes intercalados entre los partes;
+      número (letra azul clara, sin fondo; al pulsarlo se va a Sanciones con solo esos expedientes); Sanciones: «Ver historial» del alumno; historial con los expedientes intercalados entre los partes;
       Estadísticas: los 20 alumnos más disruptivos (más partes de conducta, desempate por puntos). El profesorado sin
       privilegios recibe solo la apertura de los expedientes nuevos (para calcular bien los puntos) y, de los que están hoy en
       el aula PAC, fechas y tareas. Prueba nueva `pruebas/convivencia/sanciones_tramos_pac.test.mts`. Hay que pegar Intranet.gs
       en PRUEBAS (nueva versión). Pendiente su sí para el centro.
 - [x] 05/12: Cabecera de Convivencia sin el desplegable con nombre, perfil y «Cerrar sesión» (repetido: está en la franja
       de la intranet). «Configurar Drive» sigue en el botón de Google Drive.
+- [x] 05/12: «Tests RGPD» ya no saca de la intranet: la prueba SEC-13 simula un cierre por inactividad y avisaba a la
+      intranet, que veía la sesión cerrada. Ahora el cierre simulado (`AuthService.cierreSimulado`) no avisa ni al servidor.
+- [x] 05/12: En Estadísticas, pulsar un alumno (ranking y demás listas) abre su ficha encima, sin pasar al Carnet
+      (`CarnetListView` con `soloFicha`); al cerrarla se sigue en Estadísticas.

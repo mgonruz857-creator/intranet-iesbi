@@ -33,6 +33,9 @@ export const INACTIVITY_LIMIT_PERSONAL_MS = 8 * 60 * 60 * 1000; // 8 horas en eq
 export const WARNING_BEFORE_LOGOUT_MS = 60 * 1000; // Aviso preventivo 60 segundos antes de cerrar
 
 export class AuthService {
+  /** Lo activa la prueba SEC-13 (Tests RGPD): un cierre simulado no avisa a la intranet ni al servidor. */
+  static cierreSimulado = false;
+
   /**
    * Guarda de forma segura la sesión del usuario.
    * - En equipos compartidos (por defecto): Se almacena en sessionStorage para que la sesión se
@@ -355,7 +358,7 @@ export class AuthService {
    */
   static logout(reason: 'MANUAL' | 'INACTIVITY' | 'SERVIDOR' | 'SIN_SESION' = 'MANUAL', mensaje?: string): void {
     const token = this.getToken();
-    if (token) {
+    if (token && !this.cierreSimulado) {
       llamarApi('logout', { token }).catch(() => {});
     }
     try {
@@ -383,7 +386,7 @@ export class AuthService {
         else sessionStorage.removeItem(LOGOUT_MSG_KEY);
       }
       // Intranet: la sesión de convivencia es la de toda la intranet; se cierran también las de los demás módulos
-      alCerrarSesionConvivencia();
+      if (!this.cierreSimulado) alCerrarSesionConvivencia();
     } catch {
       // Ignorar excepciones de storage
     }

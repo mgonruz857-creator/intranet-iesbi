@@ -581,6 +581,7 @@ export class SecurityTestRunner {
             copiaSesion.forEach(([k, v]) => { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); });
             copiaLocal.forEach(([k, v]) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
           };
+          AuthService.cierreSimulado = true;
           try {
           // Sin el token real durante la prueba: el cierre simulado no debe cerrar la sesión en el servidor
           sessionStorage.removeItem('sigc_bi_session_token_v2');
@@ -619,6 +620,7 @@ export class SecurityTestRunner {
           };
           } finally {
             restaurar();
+            AuthService.cierreSimulado = false;
           }
         },
       },
