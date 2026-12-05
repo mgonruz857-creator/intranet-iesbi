@@ -120,6 +120,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
 
   // Modal para ver la ficha completa del alumno (Saldo actual -> Últimos partes -> Histórico de movimientos)
   const [historyModalAlumno, setHistoryModalAlumno] = useState<Alumno | null>(null);
+  // La ficha del alumno no ofrece dar de baja ni eliminar (decisión de Miguel Ángel, 05/12/2026): se hace en Panel → Alumnado
 
   // Modal para Medida Educativa / Restaurativa (V0 - Sección 4)
   const [medidaModalAlumno, setMedidaModalAlumno] = useState<Alumno | null>(null);
@@ -1235,36 +1236,7 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                       <span>Modificar Datos</span>
                     </button>
 
-                    {!fichaPendienteDeExpediente && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAlumnoABajar(historyModalAlumno);
-                        setMotivoBajaAlumnoInput('Traslado a otro centro educativo');
-                        setMotivoBajaPersonalizado('');
-                      }}
-                      className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                    >
-                      <UserMinus className="w-3.5 h-3.5" />
-                      <span>Dar de Baja</span>
-                    </button>
-                    )}
 
-                    {isAdmin && !fichaPendienteDeExpediente && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetAlm = historyModalAlumno;
-                          setHistoryModalAlumno(null);
-                          setAlumnoAEliminar(targetAlm);
-                        }}
-                        className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        title="Eliminar definitivamente a este alumno/a del censo"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                        <span>Eliminar Alumno</span>
-                      </button>
-                    )}
                   </>
                 )}
               </div>
