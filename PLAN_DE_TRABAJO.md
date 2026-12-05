@@ -227,3 +227,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       privilegios recibe solo la apertura de los expedientes nuevos (para calcular bien los puntos) y, de los que están hoy en
       el aula PAC, fechas y tareas. Prueba nueva `pruebas/convivencia/sanciones_tramos_pac.test.mts`. Hay que pegar Intranet.gs
       en PRUEBAS (nueva versión). Pendiente su sí para el centro.
+- [x] 05/12: Cabecera de Convivencia sin el desplegable con nombre, perfil y «Cerrar sesión» (repetido: está en la franja
+      de la intranet). «Configurar Drive» sigue en el botón de Google Drive.
