@@ -624,7 +624,7 @@ export default function App() {
                     type="button"
                     onClick={() => setVerListaSeneca((v) => !v)}
                     aria-expanded={verListaSeneca}
-                    className="underline font-bold text-amber-200 hover:text-white cursor-pointer"
+                    className="font-bold bg-sky-200 text-sky-950 hover:bg-white px-2 py-0.5 rounded-md cursor-pointer"
                     title={verListaSeneca ? 'Ocultar la lista' : 'Ver la lista'}
                   >
                     {expedientesPendientesSeneca.length === 1
