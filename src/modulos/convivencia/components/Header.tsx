@@ -8,9 +8,7 @@ import { createPortal } from 'react-dom';
 import {
   User,
   RefreshCw,
-  ChevronDown,
   Check,
-  LogOut,
   PlusCircle,
   Activity,
   CreditCard,
@@ -26,7 +24,6 @@ import {
   ShieldCheck,
   FileText,
   UserCog,
-  GraduationCap,
   Users,
   Laptop,
   Gavel
@@ -63,7 +60,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfileModal,
   onLogout,
 }) => {
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSyncingNow, setIsSyncingNow] = useState(false);
 
@@ -77,27 +73,6 @@ export const Header: React.FC<HeaderProps> = ({
     return () => document.body.classList.remove('con-barra-inferior');
   }, []);
 
-  // Friendly role descriptions
-  const getRolePresentation = (prof: Profesor) => {
-    if (AuthService.isAdmin(prof)) {
-      return {
-        label: 'Jefatura / Convivencia',
-        tag: 'Administrador',
-        detail: 'Gestión global de convivencia, partes, PAC, analítica interanual y Séneca.',
-        color: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-        dotColor: 'bg-emerald-500',
-      };
-    }
-    return {
-      label: 'Equipo Docente',
-      tag: 'Profesorado',
-      detail: 'Registro ágil de incidencias en clase, consulta de carnets y atención en Aula PAC.',
-      color: 'bg-sky-50 text-sky-800 border-sky-200',
-      dotColor: 'bg-sky-500',
-    };
-  };
-
-  const currentRole = getRolePresentation(currentUser);
 
   // Icons matching each view
   const getViewIcon = (id: string, isHighlighted: boolean) => {
@@ -251,164 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            {/* Friendly User Profile & Role Switcher */}
-            <div className="relative">
-              <button
-                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className="flex items-center gap-2 pl-2 pr-2.5 py-1 text-left rounded-xl border border-slate-200 hover:border-sky-300 bg-white hover:bg-sky-50/40 transition-all text-xs shadow-2xs cursor-pointer"
-                title={`Sesión iniciada como ${currentUser.nombre} ${currentUser.apellidos}`}
-              >
-                {/* Round friendly avatar with user initials */}
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-700 to-sky-500 text-white flex items-center justify-center font-bold text-[11px] shadow-2xs shrink-0">
-                  {(currentUser.nombre || '?').charAt(0)}{(currentUser.apellidos || '').charAt(0)}
-                </div>
-
-                <div className="hidden md:block text-left max-w-[130px] truncate leading-tight">
-                  <div className="font-bold text-slate-900 truncate">
-                    {currentUser.nombre} {(currentUser.apellidos || '').split(' ')[0]}
-                  </div>
-                  <div className="text-[10px] text-slate-500 truncate flex items-center gap-1">
-                    <span className={`w-1.5 h-1.5 rounded-full ${currentRole.dotColor}`} />
-                    <span>{currentRole.tag}</span>
-                  </div>
-                </div>
-
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {/* User Dropdown Menu */}
-              {userDropdownOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setUserDropdownOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-84 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50 animate-in fade-in zoom-in-95 duration-100 space-y-3">
-                    {/* Welcoming Header Card */}
-                    <div className="p-3.5 bg-gradient-to-br from-sky-50 via-slate-50 to-blue-50/40 border border-sky-100 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-sky-900 uppercase tracking-wider flex items-center gap-1">
-                          <School className="w-3 h-3 text-sky-700" />
-                          <span>IES Blas Infante · Convivencia</span>
-                        </span>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full border ${currentRole.color}`}>
-                          {currentRole.tag}
-                        </span>
-                      </div>
-
-                      <div>
-                        <div className="font-bold text-slate-900 text-sm">
-                          ¡Hola, {currentUser.nombre}!
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                          {currentUser.email}
-                        </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-sky-200/50 text-[11px] text-slate-600 leading-snug">
-                        {currentRole.detail}
-                      </div>
-
-                      {/* Modo de Seguridad de Equipo (RGPD) */}
-                      <div className={`mt-2 p-2 rounded-lg text-xs flex items-center justify-between border ${
-                        isShared 
-                          ? 'bg-amber-50/90 border-amber-200 text-amber-900' 
-                          : 'bg-slate-50 border-slate-200 text-slate-700'
-                      }`}>
-                        <div className="flex items-center gap-1.5">
-                          {isShared ? (
-                            <Users className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                          ) : (
-                            <Laptop className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                          )}
-                          <span className="font-semibold text-[11px]">
-                            {isShared ? 'Equipo compartido (Auto-cierre 15m)' : 'Equipo personal privado'}
-                          </span>
-                        </div>
-                        <span className="text-[9px] font-mono px-1 py-0.2 rounded font-bold bg-white/90 border border-current">
-                          {isShared ? 'Seguro' : 'Frecuente'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* User Details & Institutional Department */}
-                    <div className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-2 text-xs">
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Departamento:</span>
-                        <span className="font-semibold text-slate-800 truncate max-w-[140px]">{currentUser.departamento || 'Claustro Docente'}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Tutoría:</span>
-                        <span className="font-semibold text-slate-800">
-                          {currentUser.tutor_de_grupo ? (
-                            <span className="inline-flex items-center gap-1 text-sky-800 font-bold bg-sky-100/70 px-1.5 py-0.5 rounded">
-                              <GraduationCap className="w-3 h-3 text-sky-700" />
-                              {currentUser.tutor_de_grupo}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 italic">Sin tutoría</span>
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Estado:</span>
-                        <span className="font-semibold text-emerald-700 flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-                          Activo en Centro
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Action Button: Edit my Profile Data */}
-                    {onOpenProfileModal && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserDropdownOpen(false);
-                          onOpenProfileModal();
-                        }}
-                        className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 rounded-xl font-bold text-xs transition-colors cursor-pointer shadow-2xs"
-                      >
-                        <UserCog className="w-4 h-4 text-sky-700" />
-                        <span>Gestionar mis datos (Perfil)</span>
-                      </button>
-                    )}
-
-                    {/* Quick Link to Drive & Logout */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 px-1">
-                      {isAdmin ? (
-                        <button
-                          onClick={() => {
-                            setUserDropdownOpen(false);
-                            onOpenDriveModal();
-                          }}
-                          className="text-xs text-sky-700 hover:text-sky-900 font-semibold cursor-pointer"
-                        >
-                          Configurar Drive
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-400 font-mono">
-                          SIGC-BI Docente
-                        </span>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          setUserDropdownOpen(false);
-                          onLogout();
-                        }}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>Cerrar Sesión</span>
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* «Cerrar sesión» directo está en la franja de la intranet (src/nucleo/MenuUsuario.tsx) */}
+            {/* Nombre, perfil y «Cerrar sesión» están en la franja de la intranet (src/nucleo/MenuUsuario.tsx) */}
 
             {/* Mobile Menu Hamburger Button */}
             <div className="lg:hidden">
