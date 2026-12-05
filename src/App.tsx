@@ -7,12 +7,34 @@ import { useSesionIntranet, usePermisosIntranet, avisarCambioSesion } from './nu
 import { EntornoBanner } from './modulos/convivencia/components/EntornoBanner';
 import { LoginView } from './modulos/convivencia/components/LoginView';
 
+/**
+ * Si se ha publicado una versión nueva mientras la página estaba abierta, los archivos del módulo
+ * con el nombre antiguo ya no existen y la descarga falla. Entonces se recarga la página una vez
+ * (con la versión nueva) en lugar de quedarse en blanco hasta que se pulse F5.
+ */
+const MARCA_RECARGA = 'intranet_recarga_version';
+function cargarModulo<T>(importar: () => Promise<T>): () => Promise<T> {
+  return () =>
+    importar().then(
+      (m) => { sessionStorage.removeItem(MARCA_RECARGA); return m; },
+      (error) => {
+        if (!sessionStorage.getItem(MARCA_RECARGA)) {
+          sessionStorage.setItem(MARCA_RECARGA, '1');
+          window.location.reload();
+          return new Promise<T>(() => {}); // la página se recarga
+        }
+        sessionStorage.removeItem(MARCA_RECARGA);
+        throw error;
+      },
+    );
+}
+
 // Cada módulo se descarga solo al entrar en él
 const CARGADORES: Partial<Record<IdModulo, React.LazyExoticComponent<React.ComponentType>>> = {
-  convivencia: lazy(() => import('./modulos/convivencia/App')),
-  salidas: lazy(() => import('./modulos/salidas/App')),
-  guardias: lazy(() => import('./modulos/guardias/App')),
-  panel: lazy(() => import('./modulos/panel/App')),
+  convivencia: lazy(cargarModulo(() => import('./modulos/convivencia/App'))),
+  salidas: lazy(cargarModulo(() => import('./modulos/salidas/App'))),
+  guardias: lazy(cargarModulo(() => import('./modulos/guardias/App'))),
+  panel: lazy(cargarModulo(() => import('./modulos/panel/App'))),
 };
 
 export default function App() {
