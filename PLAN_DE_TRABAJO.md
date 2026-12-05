@@ -229,3 +229,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       en PRUEBAS (nueva versión). Pendiente su sí para el centro.
 - [x] 05/12: Cabecera de Convivencia sin el desplegable con nombre, perfil y «Cerrar sesión» (repetido: está en la franja
       de la intranet). «Configurar Drive» sigue en el botón de Google Drive.
+- [x] 05/12: «Tests RGPD» ya no saca de la intranet: la prueba SEC-13 simula un cierre por inactividad y avisaba a la
+      intranet, que veía la sesión cerrada. Ahora el cierre simulado (`AuthService.cierreSimulado`) no avisa ni al servidor.
