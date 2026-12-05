@@ -25,7 +25,13 @@ interface SancionesViewProps {
   onResaltarExpedienteAtendido?: () => void;
   /** Ver la ficha e historial del alumno (Carnet) */
   onVerHistorial?: (idAlumno: string) => void;
+  /** Cambia (1, 2…) cada vez que se pulsa en el aviso el número de expedientes pendientes de Séneca: mostrar solo esos */
+  filtroSeneca?: number;
 }
+
+/** Solo le falta guardarse en Séneca: los demás trámites hechos y ese no. */
+const soloFaltaSeneca = (e: ExpedienteSancion) =>
+  !e.completado && TRAMITES_SANCION.every((t) => (t.clave === 'guardado_seneca' ? !e.tramites?.[t.clave]?.hecho : !!e.tramites?.[t.clave]?.hecho));
 
 type Formulario = {
   id_expediente?: string;
@@ -74,7 +80,11 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
   abrirParaAlumno,
   onAbrirParaAlumnoAtendido,
   onVerHistorial,
+  filtroSeneca = 0,
 }) => {
+  // Mostrar solo los expedientes que faltan por guardar en Séneca (se llega desde el aviso rojo)
+  const [soloSeneca, setSoloSeneca] = useState(filtroSeneca > 0);
+  useEffect(() => { if (filtroSeneca > 0) setSoloSeneca(true); }, [filtroSeneca]);
   const [formulario, setFormulario] = useState<Formulario | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   // Expediente a quien no está a 0 puntos (conducta grave): se pide confirmación una vez
@@ -112,7 +122,7 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
 
   const alumnoPorId = useMemo(() => new Map(alumnos.map((a) => [a.id_alumno, a])), [alumnos]);
   const pendientes = useMemo(() => StorageService.getAlumnosPendientesDeExpediente(), [alumnos, expedientes]);
-  const enTramite = expedientes.filter((e) => !e.completado);
+  const enTramite = expedientes.filter((e) => !e.completado && (!soloSeneca || soloFaltaSeneca(e)));
   const completados = expedientes.filter((e) => e.completado);
   const alumnosOrdenados = useMemo(
     () => [...alumnos].filter((a) => a.estado !== 'BAJA').sort((a, b) => `${a.apellidos} ${a.nombre}`.localeCompare(`${b.apellidos} ${b.nombre}`, 'es')),
@@ -348,16 +358,23 @@ export const SancionesView: React.FC<SancionesViewProps> = ({
 
       {/* En trámite */}
       <section className="space-y-3">
-        <h3 className="text-sm font-bold text-slate-800">En trámite ({enTramite.length})</h3>
+        {soloSeneca && (
+          <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
+            <span><strong>Solo los que faltan por guardar en Séneca ({enTramite.length}).</strong> Marque la última casilla cuando estén guardados.</span>
+            <button type="button" onClick={() => setSoloSeneca(false)}
+              className="px-3 py-1.5 bg-white border border-sky-300 hover:bg-sky-100 rounded-lg font-semibold cursor-pointer">Ver todos los expedientes</button>
+          </div>
+        )}
+        <h3 className="text-sm font-bold text-slate-800">{soloSeneca ? 'Pendientes de guardar en Séneca' : 'En trámite'} ({enTramite.length})</h3>
         {enTramite.length === 0 ? (
-          <p className="text-xs text-slate-500 bg-white border border-slate-200 rounded-2xl p-4">No hay expedientes con trámites pendientes.</p>
+          <p className="text-xs text-slate-500 bg-white border border-slate-200 rounded-2xl p-4">{soloSeneca ? 'Ya no queda ninguno por guardar en Séneca.' : 'No hay expedientes con trámites pendientes.'}</p>
         ) : (
           enTramite.map(tarjeta)
         )}
       </section>
 
       {/* Completados */}
-      <section className="space-y-3">
+      <section className={`space-y-3 ${soloSeneca ? 'hidden' : ''}`}>
         <button type="button" onClick={() => setMostrarCompletados((v) => !v)} className="text-sm font-bold text-slate-800 flex items-center gap-1.5 cursor-pointer">
           {mostrarCompletados ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Circle className="w-4 h-4 text-slate-400" />}
           Completados ({completados.length}) <span className="text-xs font-normal text-sky-700">{mostrarCompletados ? 'ocultar' : 'mostrar'}</span>
