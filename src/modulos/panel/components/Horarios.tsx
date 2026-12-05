@@ -5,7 +5,7 @@ import Sustituciones from './Sustituciones';
 import VerHorario from './VerHorario';
 import CompararGuardias, { type PersonaGuardias } from './CompararGuardias';
 import { AuthService } from '../../convivencia/services/authService';
-import { buscarDocente, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, tipoGuardia, type CuadranteGuardias, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
+import { buscarDocente, grupoAutomatico, grupoPropio, interpretarCuadranteGuardias, interpretarPagina, tipoGuardia, type CuadranteGuardias, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
 
 const CLAVE_EQUIVALENCIAS = 'gbcs_equivalencias_grupos';
 const NOMBRES_DIA = ['', 'L', 'M', 'X', 'J', 'V'];
@@ -74,7 +74,7 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
             <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
               {Object.entries(equivalencias).sort(([a], [b]) => a.localeCompare(b, 'es')).map(([t, g]) => (
                 <li key={t} className={g ? 'text-slate-600' : 'text-amber-800'}>
-                  <span className="font-mono">{t}</span> → {g ? etiquetaGrupo(g) : 'No es un grupo'}
+                  <span className="font-mono">{t}</span> → {g && g !== '-' ? (g.startsWith('G:') ? 'Grupo propio' : etiquetaGrupo(g)) : 'No es un grupo'}
                 </li>
               ))}
             </ul>
@@ -243,7 +243,16 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
     return [...s].sort();
   }, [paginas]);
 
-  const codigo = (texto: string) => grupoDe[texto] ?? grupoAutomatico(texto, grupos);
+  // Grupo de la intranet para un texto de Séneca: el elegido ('-' = no es un grupo), el de Convivencia que encaja o,
+  // si no encaja ninguno (desdobles…), un grupo propio con su nombre de Séneca. Un '' guardado antes del 04/12/2026
+  // era «sin elegir» (entonces no existían los grupos propios), así que se trata como tal.
+  const elegido = (texto: string) => grupoDe[texto] || '';
+  const codigo = (texto: string) => {
+    const e = elegido(texto);
+    if (e === '-') return '';
+    return e || grupoAutomatico(texto, grupos) || grupoPropio(texto);
+  };
+  const valorSelect = (texto: string) => (elegido(texto) === '-' ? '-' : codigo(texto));
 
   const filas = useMemo(() => {
     const out: FilaHorario[] = [];
@@ -280,7 +289,7 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
     })).filter((p) => p.filas.length);
     const resueltos = paginas.filter((p) => docenteDe[p.profesor]).map((p) => p.profesor);
     const usadas: Record<string, string> = {};
-    textosGrupo.forEach((t) => { usadas[t] = codigo(t); });
+    textosGrupo.forEach((t) => { usadas[t] = codigo(t) || '-'; });
     const asignados: Record<string, string> = {};
     paginas.forEach((p) => { if (docenteDe[p.profesor]) asignados[p.profesor] = docenteDe[p.profesor]; });
     const r = await llamarApi('guardarHorarios', { filas, docentes: correos, pendientes, resueltos, equivalencias: usadas,
@@ -351,13 +360,18 @@ export function ImportarHorario({ docentes, grupos, equivalencias = {}, correspo
           </div>
 
           <div>
-            <h3 className="text-xs font-bold text-slate-700 mb-1.5">Grupos de Séneca → grupos de la intranet</h3>
+            <h3 className="text-xs font-bold text-slate-700">Grupos de Séneca → grupos de la intranet</h3>
+            <p className="text-xs text-slate-500 mb-1.5">
+              Lo que no es un grupo de Convivencia (desdobles…) queda como <b>grupo propio</b>: cuenta para los horarios y
+              Guardias como un grupo más, pero no aparece en Convivencia ni en Salidas al baño.
+            </p>
             <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
               {textosGrupo.map((t) => (
-                <div key={t} className={'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs ' + (codigo(t) ? 'border-slate-200' : 'border-amber-200 bg-amber-50')}>
+                <div key={t} className={'flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs ' + (!codigo(t) ? 'border-amber-200 bg-amber-50' : codigo(t).startsWith('G:') ? 'border-sky-200 bg-sky-50/50' : 'border-slate-200')}>
                   <span className="font-semibold flex-1">{t}</span>
-                  <select value={codigo(t)} onChange={(e) => elegirGrupo(t, e.target.value)} className="rounded-lg border border-slate-200 px-1.5 py-1" aria-label={'Grupo para ' + t}>
-                    <option value="">— No es un grupo —</option>
+                  <select value={valorSelect(t)} onChange={(e) => elegirGrupo(t, e.target.value)} className="rounded-lg border border-slate-200 px-1.5 py-1 max-w-[60%]" aria-label={'Grupo para ' + t}>
+                    <option value="-">— No es un grupo —</option>
+                    <option value={grupoPropio(t)}>Grupo propio (desdoble): {t}</option>
                     {grupos.map((g) => <option key={g} value={g}>{etiquetaGrupo(g)}</option>)}
                   </select>
                 </div>

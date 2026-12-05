@@ -1,7 +1,7 @@
 // Lectura del horario de Séneca con una página FICTICIA que imita la posición de los textos del PDF.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarDocente, buscarPorNombreCortado, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
+import { grupoPropio, esGrupoPropio, buscarDocente, buscarPorNombreCortado, grupoAutomatico, interpretarCuadranteGuardias, interpretarPagina, type Texto } from '../../src/nucleo/seneca/horarioSeneca.ts';
 
 const COL = [68, 217, 366, 514, 663]; // inicio de cada columna (lunes … viernes)
 function pagina(): Texto[] {
@@ -167,3 +167,10 @@ test('nombre cortado de la leyenda → docente', () => {
   assert.equal(buscarPorNombreCortado('PEREZ FICTICIO , ANA', nombres), 0, 'espacios raros junto a la coma');
 });
 
+
+test('desdobles: grupo propio con su nombre de Séneca (04/12/2026)', () => {
+  assert.equal(grupoPropio('  1ºA_D   ESO '), 'G:1ºA_D ESO');
+  assert.equal(grupoPropio('<b>3CDIV/4ADIV ESO</b>'), 'G:b3CDIV/4ADIV ESO/b');
+  assert.equal(grupoPropio(''), '');
+  assert.ok(esGrupoPropio('G:1ºA_D ESO') && !esGrupoPropio('1ESO_A') && !esGrupoPropio('GUARDIA'));
+});

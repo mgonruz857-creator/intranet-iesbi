@@ -191,6 +191,20 @@ export const GRUPOS_SOLO_HORARIO: { codigo: string; etiqueta: string; descripcio
   { codigo: 'PTVAL', etiqueta: 'PTVAL', descripcion: 'Programa de Tránsito a la Vida Adulta y Laboral' },
 ];
 
+// ───────── Grupos propios de los horarios (desdobles…) ─────────
+
+/**
+ * Grupos de Séneca que no son un grupo de Convivencia (desdobles como «1ºA_D ESO», «3CDIV/4ADIV ESO»…): se guardan
+ * con su nombre de Séneca, como «G:1ºA_D ESO», y Guardias los trata como grupos independientes. No llegan a
+ * Convivencia ni a Salidas al baño (decisión de Miguel Ángel, 04/12/2026). Tampoco cuentan como conflictivos.
+ */
+export const PREFIJO_GRUPO_PROPIO = 'G:';
+export function esGrupoPropio(codigo: string): boolean { return String(codigo || '').startsWith(PREFIJO_GRUPO_PROPIO); }
+export function grupoPropio(texto: string): string {
+  const t = String(texto || '').replace(/[<>"&\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return t ? PREFIJO_GRUPO_PROPIO + t : '';
+}
+
 /** Código de uno de estos grupos a partir del texto de Séneca, o '' si no es ninguno. */
 export function grupoSoloHorarioDe(texto: string): string {
   const t = String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();

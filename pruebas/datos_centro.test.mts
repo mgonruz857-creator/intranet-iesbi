@@ -181,5 +181,22 @@ ok('el titular vuelve a entrar', srv.post({ accion: 'login', email: DOC, clave: 
 r = srv.post({ accion: 'datosCentro', peticion: peticion('guardias', secreto) });
 ok('y vuelve a tener su horario en los módulos', r.horarios.filter((f: any) => f[0] === DOC).length === 2);
 
+console.log('== Desdobles como grupos propios de los horarios (04/12/2026)');
+const tDoc3 = srv.post({ accion: 'login', email: DOC, clave: 'clave2026' }).token;
+r = srv.post({ accion: 'guardarHorarios', token: tAdmin, filas: [
+  [DOC, 3, '08:30', '09:30', 'G:1ºA_D ESO', 'A.1A'], [DOC, 3, '09:30', '10:30', '1ESO_A', ''],
+  [DOC, 3, '10:30', '11:30', 'G:<script>', ''], [DOC, 3, '12:00', '13:00', 'g:minúscula', '']],
+  docentes: [DOC], equivalencias: { '1ºA_D ESO': 'G:1ºA_D ESO', 'Gbibl': '-', 'RARO': '<x>' } });
+ok('se guarda el desdoble como grupo propio y se rechaza lo raro', r.ok && r.guardados === 2, JSON.stringify(r));
+panel = srv.post({ accion: 'panelLeer', token: tAdmin });
+ok('las equivalencias guardan «grupo propio» y «no es un grupo»', panel.equivalencias['1ºA_D ESO'] === 'G:1ºA_D ESO' && panel.equivalencias['Gbibl'] === '-'
+  && panel.equivalencias['RARO'] === undefined);
+r = srv.post({ accion: 'datosCentro', peticion: peticion('guardias', secreto) });
+ok('Guardias recibe el desdoble con su aula', r.horarios.some((f: any) => f[0] === DOC && f[4] === 'G:1ºA_D ESO' && f[5] === 'A.1A'));
+r = srv.post({ accion: 'datosCentro', peticion: peticion('salidas', secreto) });
+ok('Salidas no lo recibe (sí el grupo normal)', !r.horarios.some((f: any) => String(f[4]).startsWith('G:')) && r.horarios.some((f: any) => f[0] === DOC && f[4] === '1ESO_A'));
+const mio = srv.post({ accion: 'leer', token: tDoc3 }).data.mi_horario;
+ok('Convivencia tampoco (Mi horario para proponer grupo en los partes)', mio.length === 1 && mio[0][3] === '1ESO_A', JSON.stringify(mio));
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTodo correcto');
 if (fallos) process.exit(1);

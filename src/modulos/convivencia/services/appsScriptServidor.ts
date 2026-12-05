@@ -1592,7 +1592,7 @@ function guardarHorarios(req) {
       // Columna 6 (opcional): aula. Las horas de guardia llevan grupo GUARDIA o GUARDIA_RECREO.
       var aula = String(f[5] || '').replace(/[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñºª _.\-\/]/g, '').trim().slice(0, 30);
       if (!buscarProfesor(db, email) || !(dia >= 1 && dia <= 5) || desde === null || hasta === null || hasta <= desde
-          || !/^[0-9A-Z_]+$/.test(grupo)) return;
+          || !grupoHorarioValido(grupo)) return;
       docentes[email] = true;
       nuevas.push([email, dia, textoHora(desde), textoHora(hasta), grupo, aula]);
     });
@@ -1622,7 +1622,8 @@ function guardarHorarios(req) {
       Object.keys(eq).slice(0, 500).forEach(function (t) {
         var texto = String(t).replace(/\s+/g, ' ').trim().slice(0, 80);
         var g = String(eq[t] || '').trim();
-        if (texto && (g === '' || /^[0-9A-Z_]+$/.test(g))) guardadas[texto] = g;
+        // '-' = no es un grupo; '' (de antes del 04/12/2026) = sin elegir
+        if (texto && (g === '' || g === '-' || grupoHorarioValido(g))) guardadas[texto] = g;
       });
       db.equivalencias_grupos = guardadas;
     }
@@ -1653,13 +1654,22 @@ function recordarCorrespondencia(db, nombreSeneca, email) {
   db.correspondencia_docentes[n] = norm(email);
 }
 
+/**
+ * Grupo de una hora del horario: un código de la intranet (1ESO_A, GUARDIA…) o un grupo propio de los horarios,
+ * «G:» y su nombre de Séneca (desdobles: 04/12/2026). Los grupos propios solo los usa Guardias.
+ */
+function grupoHorarioValido(g) {
+  return /^[0-9A-Z_]+$/.test(g) || /^G:[^<>"&\u0000-\u001f]{1,40}$/.test(g);
+}
+function esGrupoPropio(g) { return String(g || '').indexOf('G:') === 0; }
+
 /** [email, dia, desde, hasta, grupo, aula] normalizada, o null si no es válida (email sin comprobar). */
 function filaHorarioValida(f) {
   if (!Array.isArray(f) || f.length < 5) return null;
   var dia = parseInt(f[1], 10), desde = minutosHora(f[2]), hasta = minutosHora(f[3]);
   var grupo = String(f[4] || '').trim();
   var aula = String(f[5] || '').replace(/[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñºª _.\-\/]/g, '').trim().slice(0, 30);
-  if (!(dia >= 1 && dia <= 5) || desde === null || hasta === null || hasta <= desde || !/^[0-9A-Z_]+$/.test(grupo)) return null;
+  if (!(dia >= 1 && dia <= 5) || desde === null || hasta === null || hasta <= desde || !grupoHorarioValido(grupo)) return null;
   return [norm(f[0]), dia, textoHora(desde), textoHora(hasta), grupo, aula];
 }
 
@@ -1871,7 +1881,8 @@ function datosParaModulo(db, modulo) {
     .map(function (a) { return { id_alumno: a.id_alumno, nombre: a.nombre || '', apellidos: a.apellidos || '', grupo: a.grupo || '' }; });
   var horarios = horariosEfectivos(db);
   // Salidas no necesita las horas de guardia (no son clases con grupo)
-  if (modulo === 'salidas') horarios = horarios.filter(function (f) { return f && !/^GUARDIA/.test(String(f[4] || '')); });
+  // ni los grupos propios de los horarios (desdobles), que no tienen alumnado en la intranet
+  if (modulo === 'salidas') horarios = horarios.filter(function (f) { return f && !/^GUARDIA/.test(String(f[4] || '')) && !esGrupoPropio(f[4]); });
   return { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios };
 }
 
@@ -2343,7 +2354,7 @@ function datosParaApp(db, prof) {
   // Su horario (con las horas prestadas si es sustituto), para proponer el grupo con el que está en cada momento
   var yo = norm(prof.email);
   data.mi_horario = horariosEfectivos(db).filter(function (f) {
-    return norm(f[0]) === yo && String(f[4] || '').indexOf('GUARDIA') !== 0;
+    return norm(f[0]) === yo && String(f[4] || '').indexOf('GUARDIA') !== 0 && !esGrupoPropio(f[4]);
   }).map(function (f) { return [f[1], f[2], f[3], f[4]]; });
   return data;
 }
