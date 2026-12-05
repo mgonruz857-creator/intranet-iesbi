@@ -384,7 +384,40 @@ export function esGrupoInformatica(grupo?: string): boolean {
 }
 
 /**
+ * Ciclos formativos de FP (Frío y Calor), NO la FP Básica (1º/2º INF).
+ * Régimen propio desde el 05/12/2026 (decisión de Miguel Ángel): todas las leves 4 puntos; todas las
+ * graves 10, salvo el móvil entregado y guardado (0).
+ */
+export function esGrupoCicloFP(grupo?: string): boolean {
+  if (!grupo) return false;
+  const g = grupo.trim().toUpperCase();
+  return /^[12]\s*[ºª°]?\s*[_\- ]?\s*(FRIO|FRÍO|CALOR)/.test(g);
+}
+
+/** Régimen especial de puntos del grupo, para mostrarlo en pantalla (null = baremo general). */
+export function regimenPuntosGrupo(grupo?: string): { corto: string; leves: string; graves: string; explicacion: string } | null {
+  if (esGrupoCicloFP(grupo)) {
+    return {
+      corto: 'RÉGIMEN CICLOS FP',
+      leves: 'Ciclos FP (-4 pts)',
+      graves: 'Ciclos FP (-10 pts; móvil entregado 0)',
+      explicacion: 'Ciclos de FP (Frío y Calor): todas las faltas leves restan 4 puntos y todas las graves 10, salvo el uso del móvil cuando lo entrega y guarda (0 puntos).',
+    };
+  }
+  if (esGrupoInformatica(grupo)) {
+    return {
+      corto: 'RÉGIMEN INF',
+      leves: 'Régimen INF (-6 / -7 pts)',
+      graves: 'Régimen INF (Siempre -10 pts)',
+      explicacion: 'FP Básica (1º INF / 2º INF): las faltas leves restan 4 puntos más que el baremo general y todas las graves 10.',
+    };
+  }
+  return null;
+}
+
+/**
  * Calcula los puntos oficiales de sanción aplicables según el grupo del alumno:
+ * - CICLOS DE FP (Frío / Calor, desde el 05/12/2026): leves 4 puntos; graves 10 (móvil entregado: 0).
  * - Para la generalidad de alumnos: se aplica el baremo estándar del ROF.
  * - MODIFICACIÓN REGLAMENTO CICLO INFORMÁTICA (1º INF y 2º INF):
  *   * Conductas LEVES: 4 puntos MÁS que al resto (ej. -2 pasa a -6 pts, -3 pasa a -7 pts).
@@ -403,9 +436,14 @@ export function calcularPuntosInfraccion(
     return 0;
   }
 
-  // Registros académicos
+  // Registros académicos (y el móvil entregado y guardado, 0 puntos para todos)
   if (def.tipo === 'ACADEMICO' || def.puntos_descuento === 0) {
     return 0;
+  }
+
+  // Ciclos de FP: leves 4, graves 10
+  if (esGrupoCicloFP(grupo)) {
+    return def.tipo === 'LEVE' ? 4 : 10;
   }
 
   // Caso especial manual GRA-SALUD

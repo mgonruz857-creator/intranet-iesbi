@@ -17,12 +17,15 @@ import {
   ArrowRight,
   Sparkles
 } from 'lucide-react';
-import { Sancion, Alumno, Profesor, EstadoPAC } from '../types/convivencia';
+import { Sancion, Alumno, Profesor, EstadoPAC, ExpedienteSancion } from '../types/convivencia';
+import { AulaPACSancionados } from './AulaPACSancionados';
 
 interface AulaPACMonitorProps {
   sanciones: Sancion[];
   alumnos: Alumno[];
   currentUser: Profesor;
+  /** Expedientes de sanción (los que tienen hoy un tramo en el aula PAC se confirman aquí) */
+  expedientes?: ExpedienteSancion[];
   onUpdatePACStatus: (
     idSancion: string,
     nuevoEstadoPAC: EstadoPAC,
@@ -34,6 +37,7 @@ export const AulaPACMonitor: React.FC<AulaPACMonitorProps> = ({
   sanciones,
   alumnos,
   currentUser,
+  expedientes = [],
   onUpdatePACStatus,
 }) => {
   const today = hoyLocal();
@@ -144,6 +148,9 @@ export const AulaPACMonitor: React.FC<AulaPACMonitorProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Alumnado sancionado hoy al aula PAC (expedientes de sanción): confirmación por horas */}
+      <AulaPACSancionados expedientes={expedientes} alumnos={alumnos} currentUser={currentUser} />
 
       {/* Filter switch */}
       <div className="flex items-center justify-between px-2">

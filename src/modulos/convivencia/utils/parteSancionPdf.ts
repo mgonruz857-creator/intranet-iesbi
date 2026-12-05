@@ -4,12 +4,11 @@
  */
 
 import { jsPDF } from 'jspdf';
-import { Alumno, ExpedienteSancion, LISTA_GRUPOS_OFICIALES } from '../types/convivencia';
+import { Alumno, ExpedienteSancion } from '../types/convivencia';
 import { getBase64Image } from './pdfGenerator';
 import { CENTRO } from '../config/centro';
 import {
   textoConductaArt37,
-  MODALIDADES_SANCION,
   PARRAFO_EXPULSION,
   AVISO_CUSTODIA,
   AVISO_RECLAMACION,
@@ -17,30 +16,8 @@ import {
 import iesLogoUrl from '../assets/images/logo_rectangular_iesbi.png';
 import juntaLogoUrl from '../assets/images/junta_andalucia_logo.jpg';
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-/** '2026-10-08' -> '8 de octubre de 2026' */
-export function fechaLarga(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-  if (!m) return iso || '';
-  return `${parseInt(m[3], 10)} de ${MESES[parseInt(m[2], 10) - 1]} de ${m[1]}`;
-}
-
-export function etiquetaGrupo(codigo: string): string {
-  return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta || codigo;
-}
-
-/** Texto de la sanción impuesta, tal como aparece en el parte. */
-export function textoSancion(exp: ExpedienteSancion, alumno: Alumno): string {
-  const nombre = `${alumno.nombre} ${alumno.apellidos}`.trim();
-  const modalidad = MODALIDADES_SANCION.find((m) => m.valor === exp.modalidad)?.textoParte || '';
-  const acude = (exp.dias_acude || '').trim();
-  return (
-    `El/La alumno/a ${nombre} desde el ${fechaLarga(exp.fecha_desde)} hasta el ${fechaLarga(exp.fecha_hasta)}` +
-    (acude ? `, acudiendo al centro el ${acude}` : '') +
-    `, ${modalidad}.`
-  );
-}
+export { fechaLarga, etiquetaGrupo, textoSancion } from './textoSancion';
+import { fechaLarga, etiquetaGrupo, textoSancion } from './textoSancion';
 
 /** Escribe una línea repartiendo el espacio sobrante entre las palabras (texto justificado). */
 function lineaJustificada(doc: jsPDF, linea: string, x: number, y: number, ancho: number): void {

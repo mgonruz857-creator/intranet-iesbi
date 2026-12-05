@@ -89,5 +89,6 @@ const intento = S.getExpedientes()[0]; S.completarExpediente(intento.id_expedien
 ok('la tutora NO puede cambiar los trámites', !JSON.parse(srv.archivos['DB']).expedientes_sancion[0].completado);
 ok('la tutora no tiene el menú "Sanciones"', !A.getAllowedNavItems(yo).some((i:any)=>i.id==='sanciones') && !A.isViewAllowed(yo,'sanciones'));
 yo = await entrar(DOC,'dani2026');
-ok('un docente sin tutoría no ve ningún expediente', S.getExpedientes().length===0);
+// Desde el 05/12/2026 recibe solo la apertura de los expedientes que devuelven los 10 puntos (para calcular el carnet)
+ok('un docente sin tutoría no ve los datos de ningún expediente', S.getExpedientes().every((e:any)=>!e.conducta_art37 && !e.tramos && !e.dias_acude && !Object.keys(e.tramites||{}).length));
 console.log(fallos?`\n${fallos} FALLOS`:'\nTodo correcto');

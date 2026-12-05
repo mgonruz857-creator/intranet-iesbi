@@ -191,7 +191,7 @@ export interface MovimientoPuntos {
   id_movimiento: string;
   id_alumno: string;
   fecha: string;
-  tipo: 'PARTE' | 'RECUPERACION_SEMANAL' | 'MEDIDA_RESTAURATIVA' | 'ANULACION_PARTE' | 'COMPENSACION' | 'AJUSTE_MANUAL';
+  tipo: 'PARTE' | 'RECUPERACION_SEMANAL' | 'MEDIDA_RESTAURATIVA' | 'ANULACION_PARTE' | 'COMPENSACION' | 'AJUSTE_MANUAL' | 'EXPEDIENTE_SANCION';
   /** Solo en ajustes manuales: id de la compensación que lo guarda (para poder anularlo). */
   id_compensacion?: string;
   conducta_titulo?: string;
@@ -323,6 +323,13 @@ export type ClaveTramiteSancion = 'llamada_familia' | 'enviado_direccion' | 'env
 
 export type ModalidadSancion = 'AULA_CONVIVENCIA' | 'EXPULSION';
 
+/** Un tramo de la sanción: unas fechas seguidas con una modalidad (aula o casa). */
+export interface TramoSancion {
+  desde: string; // YYYY-MM-DD
+  hasta: string; // YYYY-MM-DD
+  modalidad: ModalidadSancion;
+}
+
 /** Expediente de sanción (alumnado que llega a 0 puntos u otras sanciones de Dirección). */
 export interface ExpedienteSancion {
   id_expediente: string;
@@ -331,10 +338,21 @@ export interface ExpedienteSancion {
   creado_por: string; // correo
   timestamp: string; // ISO de la última modificación
   conducta_art37: number; // 1..11 (Decreto 327/2010, art. 37)
+  /** Primer y último día de la sanción (con varios tramos, el primero y el último de todos). */
   fecha_desde: string; // YYYY-MM-DD
   fecha_hasta: string; // YYYY-MM-DD
   dias_acude: string; // texto libre: días en que acude al centro
+  /** Modalidad del primer tramo (los expedientes anteriores al 05/12/2026 solo tienen esta). */
   modalidad: ModalidadSancion;
+  /**
+   * Tramos de la sanción (desde el 05/12/2026): fechas discontinuas y sanciones mixtas
+   * (unos días en el aula y otros en casa). Sin tramos: un único tramo fecha_desde–fecha_hasta con `modalidad`.
+   */
+  tramos?: TramoSancion[];
+  /** Abierto desde el 05/12/2026: al abrirse, el alumno vuelve a tener 10 puntos. */
+  recupera_puntos?: boolean;
+  /** Tareas que debe hacer el alumno en el aula PAC (las ve el profesorado de guardia). */
+  tareas_pac?: string;
   fecha_documento: string; // YYYY-MM-DD
   /** Los expedientes anteriores al 04/11/2026 no tienen 'guardado_seneca' (cuenta como no marcado). */
   tramites: Partial<Record<ClaveTramiteSancion, TramiteSancion>>;
@@ -396,3 +414,14 @@ export interface InfoCursoAcademico {
   totalSanciones?: number;
   fechaCierre?: string;
 }
+
+/** Confirmación de una hora en el aula PAC por el profesorado de guardia. */
+export interface ConfirmacionAulaPAC {
+  presente: boolean;
+  por: string; // correo
+  nombre: string;
+  fecha: string; // ISO de cuándo se marcó
+}
+
+/** Asistencia al aula PAC de un expediente: clave 'YYYY-MM-DD|h' (h = 1..6). */
+export type AsistenciaAulaPAC = Record<string, ConfirmacionAulaPAC>;

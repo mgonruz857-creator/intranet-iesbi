@@ -39,6 +39,7 @@ export interface DriveDatabaseState {
   deleted_alumnos?: string[];
   deleted_profesores?: string[];
   expedientes_sancion?: ExpedienteSancion[];
+  asistencia_aula_pac?: Record<string, any>;
   deleted_expedientes?: string[];
   reset_credenciales_emails?: string[];
   curso_actual?: string;
@@ -309,6 +310,11 @@ export class GoogleDriveSyncService {
 
         const mergedSanciones = StorageService.deduplicarSancionesPorExpediente(Array.from(sancionMap.values()));
         StorageService.saveSanciones(mergedSanciones);
+      }
+
+      // 4a. Asistencia al aula PAC (solo la escribe el servidor)
+      if (remoteData.asistencia_aula_pac && typeof remoteData.asistencia_aula_pac === 'object') {
+        StorageService.saveAsistenciaAulaPAC(remoteData.asistencia_aula_pac);
       }
 
       // 4b. Expedientes de sanción: Drive manda, salvo los cambios de esta sesión aún sin confirmar

@@ -93,6 +93,12 @@ Antes de tocar nada, **no restaurar ni borrar sin que Miguel Ángel lo decida** 
 - Cambiar la contraseña cierra las sesiones de los demás equipos. Entrar no espera turno (solo para pasar una contraseña
   de la versión 1); si hay demasiada cola, el servidor responde `OCUPADO` con un mensaje claro.
 - Resumen por correo a tutores: lunes a viernes 8:30, solo con partes nuevos, sin datos del alumnado.
+- Expedientes de sanción (05/12/2026): uno o varios tramos (`tramos`: desde, hasta, aula o casa). Al abrir uno nuevo el
+  alumno vuelve a 10 puntos (`recupera_puntos`; los anteriores al 05/12 no). Ciclos de FP: leves 4, graves 10, móvil
+  entregado 0 (`esGrupoCicloFP`); la FP Básica conserva su régimen (leves +4, graves 10).
+- Aula PAC por sanción: los días de un tramo en el aula, el profesorado de guardia confirma por horas (1ª a 6ª) si el
+  alumno está (acción `asistenciaAulaPAC`; hoy cualquier docente, otro día solo Jefatura; deshace quien lo marcó o
+  Jefatura). Se guarda en `asistencia_aula_pac` (clave del servidor, no cambia con `guardar`).
 
 ## Documentos
 
