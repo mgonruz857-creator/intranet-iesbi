@@ -219,7 +219,10 @@ test('estado: grupo según horario, aula asignada o el elegido; salidas del bloq
   const t = e.entrar('docente.uno@g.educaand.es');
   assert.equal(e.pedir({ accion: 'estado', token: t }, hora('09:45')).grupo, '2ESO_B');
   assert.equal(e.pedir({ accion: 'estado', token: t }, hora('12:30')).grupo, '1ESO_C');
-  assert.equal(e.pedir({ accion: 'estado', token: t }, hora('08:45')).grupo, '1ESO_A', 'sin horario: su aula');
+  assert.equal(e.pedir({ accion: 'estado', token: t }, hora('08:45')).grupo, '', 'hora libre con horario cargado: que elija él');
+  const t2 = e.entrar('docente.dos@g.educaand.es');
+  const aula2 = e.pedir({ accion: 'estado', token: t2 }, hora('08:45'));
+  assert.equal(aula2.grupo, '1ESO_B', 'sin horario cargado: su aula');
   const est = e.pedir({ accion: 'estado', token: t, grupo: '1ESO_D' }, hora('09:45'));
   assert.equal(est.grupo, '1ESO_D');
   assert.equal(est.alumnos.length, 2);

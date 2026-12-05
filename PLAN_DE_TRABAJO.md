@@ -237,3 +237,10 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       la descarga del módulo falla (archivo antiguo borrado) y la página se recarga sola una vez (`cargarModulo` en `src/App.tsx`).
 - [x] 05/12: Tests RGPD: SEC-07 ya no falla cuando el registro de auditoría está lleno (guarda las 300 últimas entradas) y
       SEC-11 compara con la carpeta oficial actual de la intranet, no con la de la antigua app de convivencia.
+- [x] 05/12: **Salidas al baño comprobado con los horarios nuevos** (lector de Séneca, desdobles como grupos propios,
+      Avanza21/autismo/PTVAL, guardias, sustituciones) en el servidor único con un centro ficticio
+      (`pruebas/salidas_horarios.test.mts`, en `npm run test:acceso`): grupo según la hora, edificios A/B, máximo 2 por
+      edificio, 1ª y 4ª solo con excepción, recreo, una salida por tramo y el sustituto con el horario del titular, todo
+      correcto. Único arreglo (Salidas 1.5.1, solo `servidores/salidas/Code.gs`): a una hora de desdoble, guardia,
+      Avanza21 o sin clase se abría la tutoría del docente; ahora, si tiene horario cargado, se le pide elegir grupo.
+      En PRUEBAS; Salidas sigue apagado en el centro hasta que Miguel Ángel lo diga (antes, vídeos de uso).

@@ -57,6 +57,14 @@ en las propiedades del script, sesión de 6 h) y mismos códigos de grupo e iden
 - Al terminar un tramo, las salidas sin regreso se cierran como `NO_RETURN` (decisión propuesta por Claude).
 - Equipo Directivo (`rol` = DIRECTIVO): histórico, profesorado, restablecer contraseñas e importar horarios.
 
+## Grupo que se abre al entrar (1.5.1, 05/12/2026)
+
+- El que el docente elija; si no, el que le toca a esa hora según su horario del panel.
+- Su tutoría solo se abre si **no tiene horario cargado**. Con horario, a una hora de desdoble (grupo propio «G:…»,
+  que el servidor central no manda a Salidas), de guardia, de Avanza21/autismo/PTVAL o sin clase, no se abre ningún
+  grupo y se le pide que elija «el grupo con el que está ahora» (antes se abría su tutoría, con alumnado que no
+  tenía delante). Comprobado con `pruebas/salidas_horarios.test.mts` (centro ficticio, servidor único).
+
 ## Pruebas
 
 - `npm run test:salidas`: servidor (simulador de Apps Script en `pruebas/salidas/simulador.mjs`) y lector de horarios, con datos ficticios.

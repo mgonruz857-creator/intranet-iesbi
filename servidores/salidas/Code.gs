@@ -35,7 +35,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.5.0';
+var VERSION = '1.5.1';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var CUPO_EDIFICIO = 2;              // máximo de alumnos fuera a la vez en cada edificio (A y B)
@@ -427,10 +427,15 @@ function estado_(usuario, datos, ahora) {
   var filas = dia.filas;
   var alumnos = alumnado_();
   var grupos = gruposDe_(alumnos);
-  // Grupo: el que ha elegido el docente; si no, el que le toca según el horario; si no, su aula asignada
+  // Grupo: el que ha elegido el docente; si no, el que le toca según el horario. Su tutoría solo se propone a
+  // quien no tiene horario cargado: con horario, a una hora de desdoble, guardia, Avanza21… o sin clase, que elija él
+  // (05/12/2026; antes se abría su tutoría, con alumnado que no tenía delante).
   var sugerido = grupoSegunHorario_(usuario.email, ahora);
+  var conHorario = (horario_()[norm_(usuario.email)] || []).length > 0;
   var grupo = String(datos.grupo || '');
-  if (grupos.indexOf(grupo) < 0) grupo = grupos.indexOf(sugerido) >= 0 ? sugerido : grupos.indexOf(usuario.aula) >= 0 ? usuario.aula : '';
+  if (grupos.indexOf(grupo) < 0) {
+    grupo = grupos.indexOf(sugerido) >= 0 ? sugerido : !conHorario && grupos.indexOf(usuario.aula) >= 0 ? usuario.aula : '';
+  }
 
   var activas = [];
   var salidasPorAlumno = {}; // salidas de hoy en el bloque actual
