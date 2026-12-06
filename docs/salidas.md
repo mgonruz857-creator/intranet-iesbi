@@ -65,6 +65,14 @@ en las propiedades del script, sesión de 6 h) y mismos códigos de grupo e iden
   grupo y se le pide que elija «el grupo con el que está ahora» (antes se abría su tutoría, con alumnado que no
   tenía delante). Comprobado con `pruebas/salidas_horarios.test.mts` (centro ficticio, servidor único).
 
+## Nombre de quien autorizó (1.5.2, 06/12/2026)
+
+- En el aviso «Este alumno ya salió… Autorizó:» y en las tarjetas de «Fuera del aula ahora» sale el nombre y el primer
+  apellido del docente («Carmen Veterana»; con partículas, «Marta de la Torre»), no su correo: el profesorado no se sabe
+  los correos de los compañeros (petición de Miguel Ángel). `nombreCorto_` en el servidor; el Histórico sigue con
+  «Apellidos, Nombre». Con un servidor anterior, la web sigue mostrando lo de antes.
+- Profesorado: con el servidor único, los cambios del Panel llegan al momento (antes decía «unos 10 minutos»).
+
 ## Pruebas
 
 - `npm run test:salidas`: servidor (simulador de Apps Script en `pruebas/salidas/simulador.mjs`) y lector de horarios, con datos ficticios.

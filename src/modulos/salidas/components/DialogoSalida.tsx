@@ -11,12 +11,12 @@ interface Props {
   fallo: (texto: string) => void;
 }
 
-interface Duplicado { previous_teacher: string; time: string }
+interface Duplicado { previous_teacher: string; previous_teacher_nombre?: string; time: string }
 
 export default function DialogoSalida({ alumno, estado, cerrar, hecho, fallo }: Props) {
   const { franja, cupo, activas } = estado;
   const previa = alumno.salidas[alumno.salidas.length - 1];
-  const [duplicado, setDuplicado] = useState<Duplicado | null>(previa ? { previous_teacher: previa.docente, time: previa.hora } : null);
+  const [duplicado, setDuplicado] = useState<Duplicado | null>(previa ? { previous_teacher: previa.docente, previous_teacher_nombre: previa.docente_nombre, time: previa.hora } : null);
   const [justificacion, setJustificacion] = useState('');
   const [excepcional, setExcepcional] = useState('');
   const [excepcionHora, setExcepcionHora] = useState(false);
@@ -57,7 +57,7 @@ export default function DialogoSalida({ alumno, estado, cerrar, hecho, fallo }: 
     });
     setEnviando(false);
     if (r.ok) { hecho('Salida autorizada: ' + alumno.nombre + ' ' + alumno.apellidos + '.'); return; }
-    if (r.codigo === 'DUPLICADO') { setDuplicado({ previous_teacher: r.previous_teacher, time: r.time }); return; }
+    if (r.codigo === 'DUPLICADO') { setDuplicado({ previous_teacher: r.previous_teacher, previous_teacher_nombre: r.previous_teacher_nombre, time: r.time }); return; }
     fallo(r.mensaje || 'No se pudo autorizar la salida.');
   }
 
@@ -87,7 +87,7 @@ export default function DialogoSalida({ alumno, estado, cerrar, hecho, fallo }: 
         )}
         {pideExcepcional && duplicado && (
           <Caja tono="ambar">
-            Este alumno ya salió en este bloque a las <b>{duplicado.time}</b>. Autorizó: <b className="break-all">{duplicado.previous_teacher}</b>.
+            Este alumno ya salió en este bloque a las <b>{duplicado.time}</b>. Autorizó: <b className="break-words">{duplicado.previous_teacher_nombre || duplicado.previous_teacher}</b>.
             Solo puede conceder una salida excepcional justificada.
           </Caja>
         )}

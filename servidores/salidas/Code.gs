@@ -35,7 +35,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.5.1';
+var VERSION = '1.5.2';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var CUPO_EDIFICIO = 2;              // máximo de alumnos fuera a la vez en cada edificio (A y B)
@@ -443,7 +443,7 @@ function estado_(usuario, datos, ahora) {
     if (f[H.estado] === 'ACTIVE') activas.push(salidaParaVista_(f, alumnos, usuario, ahora));
     if (f[H.estado] !== 'CANCELLED' && f[H.bloque] === franja.bloque) {
       (salidasPorAlumno[f[H.alumno]] = salidasPorAlumno[f[H.alumno]] || []).push({
-        hora: horaDe_(f[H.inicio]), docente: f[H.docente], estado: f[H.estado]
+        hora: horaDe_(f[H.inicio]), docente: f[H.docente], docente_nombre: nombreCorto_(f[H.docente]), estado: f[H.estado]
       });
     }
   });
@@ -511,8 +511,8 @@ function autorizar_(usuario, datos, ahora) {
     var ultima = previas[previas.length - 1];
     return {
       ok: false, codigo: 'DUPLICADO', is_duplicate: true,
-      previous_teacher: ultima[H.docente], time: horaDe_(ultima[H.inicio]), veces: previas.length,
-      mensaje: 'Este alumno ya salió en este bloque a las ' + horaDe_(ultima[H.inicio]) + ' (autorizó ' + nombreDocente_(ultima[H.docente]) + ').'
+      previous_teacher: ultima[H.docente], previous_teacher_nombre: nombreCorto_(ultima[H.docente]), time: horaDe_(ultima[H.inicio]), veces: previas.length,
+      mensaje: 'Este alumno ya salió en este bloque a las ' + horaDe_(ultima[H.inicio]) + ' (autorizó ' + nombreCorto_(ultima[H.docente]) + ').'
     };
   }
 
@@ -1039,13 +1039,31 @@ function nombreDocente_(email) {
   return p && p.nombre ? p.nombre : String(email || '');
 }
 
+/**
+ * Nombre y primer apellido («Carmen Veterana»), para los avisos que ve el profesorado (06/12/2026: no se saben los
+ * correos de los compañeros). El nombre guardado es «Apellidos, Nombre»; el primer apellido conserva sus partículas
+ * («de la Torre»). Sin coma se deja tal cual; si el docente no está, el correo.
+ */
+function nombreCorto_(email) {
+  var completo = nombreDocente_(email);
+  var i = completo.indexOf(',');
+  if (i < 0) return completo;
+  var nombre = completo.slice(i + 1).trim(), palabras = completo.slice(0, i).trim().split(/\s+/);
+  var apellido = [];
+  for (var k = 0; k < palabras.length; k++) {
+    apellido.push(palabras[k]);
+    if (!/^(de|del|la|las|los|y|san|santa)$/i.test(palabras[k])) break;
+  }
+  return [nombre, apellido.join(' ')].filter(function (x) { return x; }).join(' ');
+}
+
 function salidaParaVista_(f, alumnos, usuario, ahora) {
   var a = alumnos[f[H.alumno]] || { nombre: '', apellidos: '(alumno dado de baja)' };
   var inicio = comoFecha_(f[H.inicio]);
   var fin = f[H.fin] ? comoFecha_(f[H.fin]) : null;
   return {
     exit_id: f[H.id], alumno: f[H.alumno], nombre: a.nombre, apellidos: a.apellidos, grupo: f[H.aula], edificio: edificioDe_(f[H.aula]),
-    docente: f[H.docente], docente_nombre: nombreDocente_(f[H.docente]), inicio: inicio.getTime(), fin: fin ? fin.getTime() : null,
+    docente: f[H.docente], docente_nombre: nombreDocente_(f[H.docente]), docente_corto: nombreCorto_(f[H.docente]), inicio: inicio.getTime(), fin: fin ? fin.getTime() : null,
     hora: horaDe_(inicio), hora_fin: fin ? horaDe_(fin) : '',
     bloque: f[H.bloque], preferente: f[H.preferente] === true, justificacion: String(f[H.justificacion] || ''),
     excepcional: f[H.excepcional] === true, justificacion_excepcional: String(f[H.justificacion_excepcional] || ''),
