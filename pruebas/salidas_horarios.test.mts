@@ -7,7 +7,7 @@ let fallos = 0;
 const ok = (t: string, c: boolean, extra = '') => { if (!c) fallos++; console.log(`${c ? 'OK   ' : 'FALLO'} ${t}${extra ? ' → ' + extra : ''}`); };
 
 const ADMIN = 'mgonruz857@g.educaand.es', ANA = 'ana.prueba@g.educaand.es', BEA = 'bea.prueba@g.educaand.es',
-  TIT = 'titular.prueba@g.educaand.es', SUS = 'sustituto.prueba@g.educaand.es', CAR = 'carlos.prueba@g.educaand.es';
+  TIT = 'titular.prueba@g.educaand.es', SUS = 'sustituto.prueba@g.educaand.es', CAR = 'carlos.prueba@g.educaand.es', MAR = 'marta.prueba@g.educaand.es';
 const prof = (id: string, email: string, rol = 'ROLE_DOCENTE', extra = {}) =>
   ({ id_profesor: id, email, nombre: 'N' + id, apellidos: 'A' + id, rol, estado: 'ACTIVO', ...extra });
 const GRUPOS = ['1ESO_A', '2ESO_B', '3ESO_C', '4ESO_A', '1BACH_A', '2BACH_B', '1_INF', '2_INF', '1_FRIO', '2_CALOR'];
@@ -16,12 +16,13 @@ GRUPOS.forEach((g) => { for (let i = 1; i <= 3; i++) alumnos.push({ id_alumno: `
 
 const { srv } = crearServidorUnico({
   profesores: [prof('p1', ADMIN, 'ROLE_CONVIVENCIA_ADMIN'), prof('p2', ANA, 'ROLE_DOCENTE', { tutor_de_grupo: '4ESO_A' }),
-    prof('p3', BEA), prof('p4', TIT), prof('p5', SUS), prof('p6', CAR, 'ROLE_DOCENTE', { tutor_de_grupo: '1BACH_A' })],
+    prof('p3', BEA), prof('p4', TIT), prof('p5', SUS), prof('p6', CAR, 'ROLE_DOCENTE', { tutor_de_grupo: '1BACH_A' }),
+    { id_profesor: 'p7', email: MAR, nombre: 'Marta', apellidos: 'de la Torre Ruiz', rol: 'ROLE_DOCENTE', estado: 'ACTIVO' }],
   alumnos, sanciones: [], compensaciones: [], audit_logs: [],
 });
 const post = (o: any) => srv.post(o);
 const entrar = (email: string) => post({ accion: 'login', email, clave: 'clave2026' }).token;
-const tAdmin = entrar(ADMIN), tAna = entrar(ANA), tBea = entrar(BEA), tTit = entrar(TIT), tSus = entrar(SUS), tCar = entrar(CAR);
+const tAdmin = entrar(ADMIN), tAna = entrar(ANA), tBea = entrar(BEA), tTit = entrar(TIT), tSus = entrar(SUS), tCar = entrar(CAR), tMar = entrar(MAR);
 srv.props.set('ID_HOJA_SALIDAS', 'hoja-salidas');
 srv.ctx.salidasConfigurarHoja();
 const sal = (accion: string, token: string, datos: any = {}) => post({ modulo: 'salidas', accion, token, ...datos });
@@ -90,6 +91,9 @@ ok('regreso', sal('regreso', tAna, { exit_id: salidaPrimera }).ok);
 reloj(LUNES, '09:45');
 r = aut(tAna, '1ESO_A-1', '1ESO_A', { justificacion: 'Otra vez' });
 ok('2ª salida del mismo alumno en el tramo → pide justificación especial', !r.ok && r.codigo === 'DUPLICADO' && r.previous_teacher === ANA, JSON.stringify(r));
+ok('...y dice quién la autorizó con nombre y primer apellido, no con el correo', r.previous_teacher_nombre === 'Np2 Ap2' && /autorizó Np2 Ap2\)/.test(r.mensaje), JSON.stringify(r));
+r = sal('estado', tAna, { grupo: '1ESO_A' });
+ok('la lista del grupo también lleva el nombre de quien autorizó', r.alumnos.find((a: any) => a.id === '1ESO_A-1').salidas[0].docente_nombre === 'Np2 Ap2');
 r = aut(tAna, '1ESO_A-1', '1ESO_A', { justificacion: 'Otra vez', justificacion_excepcional: 'Indispuesto, avisada la familia' });
 ok('...y con ella se autoriza', r.ok && r.is_override === true);
 sal('regreso', tAna, { exit_id: r.exit_id });
@@ -98,6 +102,8 @@ r = aut(tAna, '2ESO_B-1', '2ESO_B');
 ok('3ª hora: salida directa (edificio A, 1 fuera)', r.ok, JSON.stringify(r));
 r = aut(tBea, '2BACH_B-1', '2BACH_B');
 ok('otro grupo del edificio A (2 fuera)', r.ok);
+r = sal('estado', tAna, { grupo: '2ESO_B' });
+ok('la tarjeta de «Fuera del aula» lleva nombre y primer apellido', r.activas.some((x: any) => x.docente_corto === 'Np3 Ap3') && r.activas.some((x: any) => x.docente_corto === 'Np2 Ap2'), JSON.stringify(r.activas.map((x: any) => x.docente_corto)));
 r = aut(tBea, '4ESO_A-1', '4ESO_A');
 ok('un tercero del edificio A → espera (máximo 2)', !r.ok && r.codigo === 'ERROR_EDIFICIO_LLENO', JSON.stringify(r));
 r = aut(tBea, '3ESO_C-1', '3ESO_C');
@@ -115,6 +121,9 @@ ok('4ª hora sin excepción → no', !r.ok && r.codigo === 'ERROR_HORA_NO_PERMIT
 reloj(LUNES, '13:15');
 r = aut(tAna, '1ESO_A-1', '1ESO_A');
 ok('5ª hora: el alumno que salió dos veces antes del recreo puede salir en el tramo 2', r.ok, JSON.stringify(r));
+r = aut(tMar, '2ESO_B-3', '2ESO_B');
+r = sal('estado', tAna, { grupo: '2ESO_B' });
+ok('primer apellido con partículas: «Marta de la Torre»', r.activas.some((x: any) => x.docente_corto === 'Marta de la Torre'), JSON.stringify(r.activas.map((x: any) => x.docente_corto)));
 r = aut(tAna, 'AVANZA21-1', 'AVANZA21');
 ok('no hay alumnado de grupos solo de horario', !r.ok && r.codigo === 'ERROR_ALUMNO_NO_ENCONTRADO');
 

@@ -22,7 +22,7 @@ export function usarServidorUnico(si: boolean) {
   try { if (si) sessionStorage.setItem(CLAVE_UNICO, '1'); else sessionStorage.removeItem(CLAVE_UNICO); } catch { /* sin almacenamiento */ }
 }
 
-function servidorUnico(): boolean {
+export function servidorUnico(): boolean {
   try { return sessionStorage.getItem(CLAVE_UNICO) === '1'; } catch { return false; }
 }
 

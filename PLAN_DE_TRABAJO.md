@@ -244,3 +244,7 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       correcto. Único arreglo (Salidas 1.5.1, solo `servidores/salidas/Code.gs`): a una hora de desdoble, guardia,
       Avanza21 o sin clase se abría la tutoría del docente; ahora, si tiene horario cargado, se le pide elegir grupo.
       En PRUEBAS; Salidas sigue apagado en el centro hasta que Miguel Ángel lo diga (antes, vídeos de uso).
+- [x] 06/12: **Vídeos de uso de Salidas** (profesorado y Equipo Directivo) en `/mnt/project-files/intranet/videos/`.
+      Salidas 1.5.2: el aviso de segunda salida y las tarjetas de «Fuera del aula» dicen quién autorizó con nombre y
+      primer apellido, no con el correo (petición de Miguel Ángel); en Profesorado, «los cambios llegan al momento» con
+      el servidor único. En PRUEBAS; Salidas sigue apagado en el centro.

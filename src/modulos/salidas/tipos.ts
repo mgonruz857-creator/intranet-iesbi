@@ -26,6 +26,8 @@ export interface Salida {
   edificio?: 'A' | 'B';
   docente: string;
   docente_nombre?: string;
+  /** Nombre y primer apellido (servidor 1.5.2 o posterior) */
+  docente_corto?: string;
   inicio: number;
   fin: number | null;
   hora: string;
@@ -44,7 +46,7 @@ export interface AlumnoGrupo {
   id: string;
   nombre: string;
   apellidos: string;
-  salidas: { hora: string; docente: string; estado: string }[];
+  salidas: { hora: string; docente: string; docente_nombre?: string; estado: string }[];
 }
 
 export interface Estado {

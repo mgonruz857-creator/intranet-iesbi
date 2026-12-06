@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileUp, KeyRound, Save, Settings2 } from 'lucide-react';
-import { llamarApi } from '../services/api';
+import { llamarApi, servidorUnico } from '../services/api';
 import { buscarDocente, grupoAutomatico, interpretarPagina, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
 import { etiquetaGrupo } from '../tipos';
 
@@ -46,7 +46,7 @@ export default function Profesorado({ avisar }: Props) {
         <section className="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-sm text-sky-900 flex flex-wrap items-center gap-3">
           <p className="mr-auto">
             El profesorado, el alumnado, los horarios y quién es del Equipo Directivo en Salidas se gestionan en el
-            <b> Panel del centro</b> de la intranet. Los cambios llegan aquí en unos 10 minutos.
+            <b> Panel del centro</b> de la intranet. {servidorUnico() ? 'Los cambios llegan aquí al momento.' : 'Los cambios llegan aquí en unos 10 minutos.'}
           </p>
           <a href="#/panel" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-700 text-white text-xs font-semibold hover:bg-sky-800">
             <Settings2 className="w-4 h-4" /> Ir al Panel del centro
