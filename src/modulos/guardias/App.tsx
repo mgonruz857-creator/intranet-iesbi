@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, BarChart3, BellRing, CalendarDays, Clock, LogOut, UserMinus } from 'lucide-react';
+import { AlertTriangle, BarChart3, BellRing, CalendarDays, Clock, UserMinus } from 'lucide-react';
 import Dia from './components/Dia';
 import Ausencias from './components/Ausencias';
 import Recuento from './components/Recuento';
@@ -9,7 +9,7 @@ import { EVENTO_SESION_CADUCADA, guardarToken, llamarApi, tokenGuardado, usarSer
 import { ES_ENTORNO_PRUEBAS } from './config/entorno';
 import type { Guardia, UsuarioGuardias } from './tipos';
 import { etiquetaGrupo } from '../panel/api';
-import { entrarServidorUnico, pedirVale, cerrarSesionIntranet } from '../../nucleo/accesoUnico';
+import { entrarServidorUnico, pedirVale } from '../../nucleo/accesoUnico';
 
 type Vista = 'dia' | 'ausencias' | 'horario' | 'recuento';
 const CLAVE_USUARIO = 'guardias_usuario';
@@ -100,14 +100,6 @@ export default function App() {
     return () => { vigente = false; };
   }, [entrando]);
 
-  async function cerrarSesion() {
-    await llamarApi('logout');
-    guardarToken('');
-    try { sessionStorage.removeItem(CLAVE_USUARIO); } catch { /* nada */ }
-    setUsuario(null);
-    cerrarSesionIntranet();
-  }
-
   const pestana = (v: Vista, texto: string, Icono: typeof CalendarDays) => (
     <button onClick={() => setVista(v)}
       className={'flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ' +
@@ -149,10 +141,6 @@ export default function App() {
                 {usuario.jefatura && pestana('recuento', 'Recuento', BarChart3)}
               </nav>
               <span className="hidden lg:block text-xs text-slate-500 max-w-56 truncate" title={usuario.email}>{usuario.nombre}</span>
-              <button onClick={cerrarSesion} title="Cerrar sesión"
-                className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 text-slate-600 hover:text-red-700">
-                <LogOut className="w-4 h-4" />
-              </button>
             </div>
           </header>
           <main className="max-w-6xl mx-auto px-4 py-4 print:max-w-none print:p-0">
