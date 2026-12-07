@@ -7,7 +7,7 @@ import Profesorado from './components/Profesorado';
 import CambiarClave from './components/CambiarClave';
 import { Aviso, type AvisoDatos } from './components/Aviso';
 import RelojPruebas from '../../nucleo/RelojPruebas';
-import { EVENTO_SESION_CADUCADA, guardarToken, llamarApi, tokenGuardado, usarServidorUnico } from './services/api';
+import { EVENTO_SESION_CADUCADA, guardarToken, llamarApi, tokenGuardado, usarServidorUnico, servidorUnico } from './services/api';
 import { ES_ENTORNO_PRUEBAS } from './config/entorno';
 import type { Usuario } from './tipos';
 import { entrarServidorUnico, pedirVale, cerrarSesionIntranet } from '../../nucleo/accesoUnico';
@@ -166,7 +166,8 @@ export default function App() {
               <nav className="flex items-center gap-1.5 flex-wrap">
                 {pestana('aula', 'Aula', DoorOpen)}
                 {usuario.directivo && pestana('historico', 'Histórico', ClipboardList)}
-                {usuario.directivo && pestana('profesorado', 'Profesorado', Users)}
+                {/* Con el servidor único el profesorado se gestiona en el Panel del centro (07/12/2026) */}
+                {usuario.directivo && !servidorUnico() && pestana('profesorado', 'Profesorado', Users)}
               </nav>
               <div className="flex items-center gap-1.5">
                 {/* Con el acceso único, el nombre ya sale en la franja superior de la intranet (07/12/2026) */}
@@ -193,7 +194,7 @@ export default function App() {
             <RelojPruebas llamar={llamarApi} alCambiar={() => setReloj((n) => n + 1)} />
             {vista === 'aula' && <Aula key={reloj} usuario={usuario} avisar={avisar} />}
             {vista === 'historico' && usuario.directivo && <Historico key={reloj} avisar={avisar} />}
-            {vista === 'profesorado' && usuario.directivo && <Profesorado avisar={avisar} />}
+            {vista === 'profesorado' && usuario.directivo && !servidorUnico() && <Profesorado avisar={avisar} />}
           </main>
           {cambiandoClave && <CambiarClave cerrar={() => setCambiandoClave(false)} avisar={avisar} />}
         </>
