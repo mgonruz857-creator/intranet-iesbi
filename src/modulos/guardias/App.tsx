@@ -140,7 +140,6 @@ export default function App() {
                 {pestana('horario', 'Mi horario', Clock)}
                 {usuario.jefatura && pestana('recuento', 'Recuento', BarChart3)}
               </nav>
-              <span className="hidden lg:block text-xs text-slate-500 max-w-56 truncate" title={usuario.email}>{usuario.nombre}</span>
             </div>
           </header>
           <main className="max-w-6xl mx-auto px-4 py-4 print:max-w-none print:p-0">
