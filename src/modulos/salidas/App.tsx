@@ -176,10 +176,13 @@ export default function App() {
                     <KeyRound className="w-4 h-4" />
                   </button>
                 )}
-                <button onClick={cerrarSesion} title="Cerrar sesión"
-                  className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 text-slate-600 hover:text-red-700">
-                  <LogOut className="w-4 h-4" />
-                </button>
+                {/* Con el acceso único, «Cerrar sesión» está en la franja superior de la intranet (07/12/2026) */}
+                {!accesoUnico && (
+                  <button onClick={cerrarSesion} title="Cerrar sesión"
+                    className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 text-slate-600 hover:text-red-700">
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           </header>

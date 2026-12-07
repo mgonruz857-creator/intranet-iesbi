@@ -248,3 +248,6 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       Salidas 1.5.2: el aviso de segunda salida y las tarjetas de «Fuera del aula» dicen quién autorizó con nombre y
       primer apellido, no con el correo (petición de Miguel Ángel); en Profesorado, «los cambios llegan al momento» con
       el servidor único. En PRUEBAS; Salidas sigue apagado en el centro.
+- [x] 07/12: Guardias y Salidas ya no tienen su propio botón «Cerrar sesión» (sobraba: está en la franja de la intranet,
+      petición de Miguel Ángel). En Salidas solo vuelve a salir si el módulo entra con su propia contraseña (sin acceso
+      único). Solo web. En PRUEBAS; pendiente su sí para el centro.
