@@ -169,7 +169,10 @@ export default function App() {
                 {usuario.directivo && pestana('profesorado', 'Profesorado', Users)}
               </nav>
               <div className="flex items-center gap-1.5">
-                <span className="hidden lg:block text-xs text-slate-500 max-w-56 truncate" title={usuario.email}>{usuario.nombre}</span>
+                {/* Con el acceso único, el nombre ya sale en la franja superior de la intranet (07/12/2026) */}
+                {!accesoUnico && (
+                  <span className="hidden lg:block text-xs text-slate-500 max-w-56 truncate" title={usuario.email}>{usuario.nombre}</span>
+                )}
                 {!accesoUnico && (
                   <button onClick={() => setCambiandoClave(true)} title="Cambiar mi contraseña"
                     className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-slate-600">

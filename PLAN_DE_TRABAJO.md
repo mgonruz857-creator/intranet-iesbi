@@ -250,4 +250,4 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       el servidor único. En PRUEBAS; Salidas sigue apagado en el centro.
 - [x] 07/12: Guardias y Salidas ya no tienen su propio botón «Cerrar sesión» (sobraba: está en la franja de la intranet,
       petición de Miguel Ángel). En Salidas solo vuelve a salir si el módulo entra con su propia contraseña (sin acceso
-      único). Solo web. En PRUEBAS; pendiente su sí para el centro.
+      único). Tampoco repiten el nombre del docente (07/12, misma regla). Solo web.
