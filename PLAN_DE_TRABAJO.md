@@ -259,3 +259,6 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       único). Tampoco repiten el nombre del docente (07/12, misma regla). Solo web.
 - [x] 07/12: Salidas ya no muestra la pestaña «Profesorado» con el servidor único (solo era un aviso y una lista de
       consulta; todo se gestiona en el Panel). Sigue con el servidor propio de Salidas. Solo web. Decisión de Miguel Ángel.
+- [x] 09/12: Convivencia → Carnet de puntos: el desplegable de grupos (y el de la ficha para cambiar de grupo a un
+      alumno) no ofrecía 1º ni 2º de FP Básica: solo pintaba Ciclos, ESO y Bachillerato, y la FPB tiene su propia
+      etapa. Añadido el apartado «FP Básica». Solo web.
