@@ -57,6 +57,7 @@ export const GRUPOS: string[] = [...LISTA_GRUPOS_OFICIALES.map((g) => g.codigo),
 export function etiquetaGrupo(codigo: string): string {
   if (codigo === 'GUARDIA') return 'Guardia';
   if (codigo === 'GUARDIA_RECREO') return 'Guardia de recreo';
+  if (codigo === 'GUARDIA_PAC') return 'Guardia en el aula PAC';
   if (esGrupoPropio(codigo)) return codigo.slice(PREFIJO_GRUPO_PROPIO.length);
   return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta
     || GRUPOS_SOLO_HORARIO.find((g) => g.codigo === codigo)?.etiqueta || codigo || '—';

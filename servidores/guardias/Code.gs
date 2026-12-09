@@ -28,6 +28,11 @@
  * conflictivos ha cubierto. Ver elegirDocente_.
  * El motivo de la ausencia solo lo ven el propio docente y quien tiene permiso JEFATURA.
  *
+ * Cuadrante de Dirección (desde la 1.10.0, 09/12/2026): si el servidor central tiene el Excel de guardias de
+ * Dirección (Panel → Horarios), las guardias de cada día salen del trimestre de esa fecha y no del horario de
+ * Séneca: las que el docente pierde ese trimestre (en rojo) no cuentan y las del aula PAC se muestran aparte y
+ * no entran en el reparto. Las de recreo siguen saliendo del horario. Ver horario_.
+ *
  * Funciones para ejecutar desde el editor: configurarHoja, probarServidorCentral, limpiarCache.
  *
  * Servidor único de la intranet (desde la versión 1.2.0): este mismo código puede ir como archivo
@@ -38,7 +43,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.9.0';
+var VERSION = '1.10.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -267,7 +272,48 @@ function convertirCentral_(r) {
     if (!e || !(dia >= 1 && dia <= 5) || desde === null || hasta === null || !grupo) return;
     (horario[e] = horario[e] || []).push([dia, desde, hasta, grupo, String(f[5] || '')]);
   });
-  return { profesorado: profesorado, horario: horario };
+  // Cuadrante de Dirección por trimestre: [{ desde, filas: [[email, día, desde, hasta, GUARDIA | GUARDIA_PAC]] }]
+  var trimestres = [];
+  ((r.cuadranteGuardias && r.cuadranteGuardias.trimestres) || []).forEach(function (t) {
+    if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(String(t.desde || ''))) return;
+    var filas = [];
+    (t.filas || []).forEach(function (f) {
+      var e = norm_(f[0]), dia = Number(f[1]), desde = minutos_(f[2]), hasta = minutos_(f[3]), tipo = String(f[4] || '');
+      if (!e || !(dia >= 1 && dia <= 5) || desde === null || hasta === null || (tipo !== 'GUARDIA' && tipo !== 'GUARDIA_PAC')) return;
+      filas.push([e, dia, desde, hasta, tipo]);
+    });
+    trimestres.push({ nombre: String(t.nombre || ''), desde: String(t.desde), filas: filas });
+  });
+  trimestres.sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; });
+  return { profesorado: profesorado, horario: horario, trimestres: trimestres };
+}
+
+/** Trimestre del cuadrante de Dirección que vale en esa fecha: el último que ha empezado (o el primero). */
+function trimestre_(c, fecha) {
+  var t = c.trimestres || [];
+  if (!t.length) return null;
+  var elegido = t[0];
+  t.forEach(function (x) { if (x.desde <= fecha) elegido = x; });
+  return elegido;
+}
+
+/**
+ * Horario de cada docente en esa fecha ({email: [[dia, desde, hasta, grupo, aula]]}). Sin cuadrante de Dirección es
+ * el del servidor central. Con él, las guardias de clase (no las de recreo) salen del trimestre de esa fecha:
+ * GUARDIA (cubre ausencias) o GUARDIA_PAC (aula PAC, no entra en el reparto).
+ */
+function horario_(fecha) {
+  var c = central_();
+  var t = trimestre_(c, fecha || fechaTexto_(new Date()));
+  if (!t) return c.horario;
+  var h = {};
+  Object.keys(c.horario).forEach(function (e) {
+    h[e] = c.horario[e].filter(function (x) { return x[3] !== 'GUARDIA'; });
+  });
+  t.filas.forEach(function (f) {
+    (h[f[0]] = h[f[0]] || []).push([f[1], f[2], f[3], f[4], '']);
+  });
+  return h;
 }
 
 function profesorado_() { return central_().profesorado; }
@@ -285,6 +331,8 @@ function probarServidorCentral() {
     d.horario[e].forEach(function (t) { if (/^GUARDIA/.test(t[3])) guardias++; });
   });
   Logger.log('Conexión correcta. Profesorado: ' + Object.keys(d.profesorado).length + ' · Horas de guardia en el horario: ' + guardias);
+  var t = trimestre_(d, fechaTexto_(new Date()));
+  Logger.log(t ? 'Cuadrante de Dirección: ' + t.nombre + ' (desde ' + t.desde + '), ' + t.filas.length + ' guardias.' : 'Sin cuadrante de Dirección: las guardias salen del horario.');
 }
 
 // ───────────────────────── Ausencias ─────────────────────────
@@ -296,7 +344,7 @@ function misClases_(u, req) {
   if (!profesorado_()[email]) return fallo_('401_UNAUTHORIZED');
   var fecha = validarFecha_(req.fecha);
   var dia = diaSemana_(fecha);
-  var clases = (central_().horario[email] || []).filter(function (t) { return t[0] === dia && !/^GUARDIA/.test(t[3]); })
+  var clases = (horario_(fecha)[email] || []).filter(function (t) { return t[0] === dia && !/^GUARDIA/.test(t[3]); })
     .map(function (t) { return { desde: texto_(t[1]), hasta: texto_(t[2]), grupo: t[3], aula: t[4] }; });
   clases.sort(function (a, b) { return a.desde.localeCompare(b.desde); });
   return { ok: true, fecha: fecha, clases: clases, comunicadas: horasComunicadas_(email, fecha) };
@@ -323,7 +371,7 @@ function horasComunicadas_(email, fecha) {
 function miHorario_(u, req) {
   var email = u.email;
   if (req.email && norm_(req.email) !== u.email) { exigirJefatura_(u); email = norm_(req.email); }
-  var horas = (central_().horario[email] || []).map(function (t) {
+  var horas = (horario_()[email] || []).map(function (t) {
     return { dia: t[0], desde: texto_(t[1]), hasta: texto_(t[2]), grupo: t[3], aula: t[4] };
   });
   horas.sort(function (a, b) { return a.dia - b.dia || a.desde.localeCompare(b.desde); });
@@ -481,14 +529,14 @@ function dia_(u, req, ahora) {
   guardias.sort(function (a, b) { return a.desde.localeCompare(b.desde) || a.ausente.localeCompare(b.ausente, 'es'); });
 
   var franjas = {};
-  var horario = central_().horario;
+  var horario = horario_(fecha);
   Object.keys(horario).forEach(function (e) {
     if (!prof[e]) return;
     horario[e].forEach(function (t) {
       if (t[0] !== dia || !/^GUARDIA/.test(t[3])) return;
       var k = texto_(t[1]) + '-' + texto_(t[2]);
       (franjas[k] = franjas[k] || { desde: texto_(t[1]), hasta: texto_(t[2]), recreo: t[3] === 'GUARDIA_RECREO', docentes: [] })
-        .docentes.push({ email: e, nombre: prof[e].nombre });
+        .docentes.push(t[3] === 'GUARDIA_PAC' ? { email: e, nombre: prof[e].nombre, pac: true } : { email: e, nombre: prof[e].nombre });
     });
   });
   var cuadrante = Object.keys(franjas).map(function (k) { return franjas[k]; }).filter(function (f) {
@@ -561,7 +609,7 @@ function recuento_(u, ahora) {
   var inicio = inicioCurso_(ahora);
   var cuenta = {};
   Object.keys(prof).forEach(function (e) { cuenta[e] = { email: e, nombre: prof[e].nombre, hechas: 0, pendientes: 0, conflictivas: 0, horasGuardia: 0 }; });
-  var horario = central_().horario;
+  var horario = horario_(fechaTexto_(ahora));
   Object.keys(horario).forEach(function (e) {
     if (cuenta[e]) cuenta[e].horasGuardia = horario[e].filter(function (t) { return t[3] === 'GUARDIA'; }).length;
   });
@@ -588,8 +636,8 @@ function listaProfesorado_(u) {
 
 // ───────────────────────── Reparto ─────────────────────────
 
-function deGuardia_(email, dia, desde, hasta) {
-  return (central_().horario[email] || []).some(function (t) {
+function deGuardia_(email, dia, desde, hasta, fecha) {
+  return (horario_(fecha)[email] || []).some(function (t) {
     return t[0] === dia && t[3] === 'GUARDIA' && solapa_(desde, hasta, t[1], t[2]);
   });
 }
@@ -620,7 +668,7 @@ function esConflictivo_(grupo) {
 function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) {
   var dia = diaSemana_(fecha);
   var prof = profesorado_();
-  var horario = central_().horario;
+  var horario = horario_(fecha);
   var inicio = inicioCurso_(ahora);
   var activas = {};
   ausencias.forEach(function (a) { if (a[A.estado] === 'ACTIVA') activas[a[A.id]] = a[A.email]; });

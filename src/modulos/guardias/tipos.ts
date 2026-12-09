@@ -23,7 +23,7 @@ export interface Guardia {
   propia?: boolean;
 }
 
-export interface FranjaCuadrante { desde: string; hasta: string; recreo: boolean; docentes: { email: string; nombre: string }[] }
+export interface FranjaCuadrante { desde: string; hasta: string; recreo: boolean; docentes: { email: string; nombre: string; pac?: boolean }[] }
 
 export type Avisar = (texto: string, error?: boolean) => void;
 
