@@ -200,6 +200,8 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       Guardias (1.10.0) sobre las guardias del PDF de Séneca (que queda para comprobar): trimestre según la fecha (fechas de
       inicio editables), guardias en rojo fuera, aula PAC aparte y fuera del reparto. Ver `docs/guardias.md`. En PRUEBAS
       (hay que pegar Intranet.gs y Guardias.gs, nueva versión); al centro solo con su sí.
+- [x] 09/12: Guardias 1.11.0: no repetir guardia en el mismo día salvo que no quede otra o que la franja se desequilibre
+      más de 2 guardias (decisión de Miguel Ángel). En PRUEBAS (pegar Guardias.gs); al centro solo con su sí.
 - [ ] 04/12: Panel → Horarios: horarios de grupos de Séneca (lector del PDF «Horarios de grupos», comprobación cruzada con
       los horarios del profesorado y consulta del horario de cada grupo). Se hizo y se pasó al centro, y el mismo día
       Miguel Ángel decidió **deshacerlo** («no ha mejorado nada la gestión de los horarios») hasta que piense una forma

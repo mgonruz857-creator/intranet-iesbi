@@ -52,7 +52,7 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
           </ul>
         </section>
       )}
-      <VerHorario docentes={[...docentes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))} horarios={horarios} sustituciones={sustituciones} />
+      <VerHorario docentes={[...docentes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))} horarios={horarios} sustituciones={sustituciones} cuadrante={cuadrante} />
       <Sustituciones profesores={profesores} sustituciones={sustituciones} avisar={avisar} alCambiar={alGuardar} />
       <section className="bg-white border border-slate-200 rounded-2xl p-4 text-sm space-y-2">
         <h2 className="text-sm font-bold">Estado</h2>

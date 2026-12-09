@@ -43,7 +43,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.10.0';
+var VERSION = '1.11.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -54,6 +54,7 @@ var CARPETA_TAREAS = 'Tareas_Guardias';
 
 // Grupos conflictivos (normas del centro, 27/11/2026): todo FP y FP Básica, 3º ESO A, 3º ESO C y 4º ESO A.
 var GRUPOS_CONFLICTIVOS = ['3ESO_A', '3ESO_C', '4ESO_A'];
+var TOLERANCIA_DIA = 2;   // no repetir guardia en el día salvo que el otro lleve más de 2 por encima en esa franja (09/12/2026)
 var TOLERANCIA_TOTAL = 2; // para un conflictivo no se elige a quien lleve más de 2 guardias por encima del que menos lleva
 
 var HOJA_AUSENCIAS = 'Ausencias';
@@ -663,6 +664,9 @@ function esConflictivo_(grupo) {
  *     guardias por encima del que menos lleva en total; si empatan, el que menos lleva en total.
  *   - Otro grupo: el que menos guardias lleva en total; si empatan, el que más conflictivos ha cubierto.
  * Así todos quedan compensados en número y no van siempre los mismos a los conflictivos, salvo que no haya otro libre.
+ * Antes que todo eso (1.11.0, 09/12/2026, decisión de Miguel Ángel): no repetir en el día. Se prefiere a quien menos
+ * ausencias ha cubierto ese mismo día, pero solo entre los que no llevan más de TOLERANCIA_DIA guardias por encima del
+ * que menos lleva en la franja: así el reparto sigue siendo justo por franja y solo se repite si no queda otra opción.
  * Último desempate: orden alfabético del correo (así el resultado no depende del azar).
  */
 function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) {
@@ -672,9 +676,10 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
   var inicio = inicioCurso_(ahora);
   var activas = {};
   ausencias.forEach(function (a) { if (a[A.estado] === 'ACTIVA') activas[a[A.id]] = a[A.email]; });
-  var ocupados = {}, cuenta = {}, conflictivas = {};
+  var ocupados = {}, cuenta = {}, conflictivas = {}, hoy = {};
   guardias.forEach(function (g) {
     if (g[G.estado] === 'ANULADA') return;
+    if (g[G.asignada] && g[G.fecha] === fecha) hoy[g[G.asignada]] = (hoy[g[G.asignada]] || 0) + 1;
     if (g[G.fecha] === fecha && solapa_(desde, hasta, minutos_(g[G.desde]), minutos_(g[G.hasta]))) {
       if (g[G.asignada]) ocupados[g[G.asignada]] = true;
       if (activas[g[G.ausencia]]) ocupados[activas[g[G.ausencia]]] = true;
@@ -695,8 +700,12 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
   if (!candidatos.length) return '';
   var total = function (e) { return cuenta[e] || 0; };
   var conf = function (e) { return conflictivas[e] || 0; };
+  var minimo = Math.min.apply(null, candidatos.map(total));
+  // No repetir en el día (con el margen de la franja)
+  var cerca = candidatos.filter(function (e) { return total(e) <= minimo + TOLERANCIA_DIA; });
+  var menosHoy = Math.min.apply(null, cerca.map(function (e) { return hoy[e] || 0; }));
+  candidatos = cerca.filter(function (e) { return (hoy[e] || 0) === menosHoy; });
   if (esConflictivo_(grupo)) {
-    var minimo = Math.min.apply(null, candidatos.map(total));
     candidatos = candidatos.filter(function (e) { return total(e) <= minimo + TOLERANCIA_TOTAL; });
     candidatos.sort(function (a, b) { return conf(a) - conf(b) || total(a) - total(b) || a.localeCompare(b); });
   } else {

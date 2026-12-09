@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import TablaHorario, { type HoraHorario } from '../../../nucleo/horario/TablaHorario';
 import type { FilaHorario, Sustitucion } from '../api';
+import { trimestreEn, type CuadranteGuardado } from './CuadranteDireccion';
 
 interface Props {
   docentes: { email: string; nombre: string }[];
   horarios: FilaHorario[];
   sustituciones: Sustitucion[];
+  /** Cuadrante de Dirección: si está, las guardias salen de él (trimestre de hoy), como en Guardias. */
+  cuadrante?: CuadranteGuardado | null;
 }
 
 /** Horario semanal de cualquier docente, con lo guardado desde el PDF de Séneca (y el prestado si es sustituto). */
-export default function VerHorario({ docentes, horarios, sustituciones }: Props) {
+export default function VerHorario({ docentes, horarios, sustituciones, cuadrante = null }: Props) {
   const [email, setEmail] = useState('');
   const nombreDe = (e: string) => docentes.find((d) => d.email === e)?.nombre || e;
   const activa = (f: (s: Sustitucion) => boolean) => sustituciones.find((s) => s.estado === 'ACTIVA' && f(s));
@@ -19,7 +22,14 @@ export default function VerHorario({ docentes, horarios, sustituciones }: Props)
   const propias = horarios.filter((f) => String(f[0]).toLowerCase() === email);
   // El sustituto sin horario propio usa el del titular
   const filas = !propias.length && sustituyeA ? horarios.filter((f) => String(f[0]).toLowerCase() === sustituyeA.titular) : propias;
-  const horas: HoraHorario[] = filas.map((f) => ({ dia: f[1], desde: f[2], hasta: f[3], grupo: f[4], aula: f[5] || '' }));
+  const dueno = filas === propias ? email : sustituyeA?.titular || email;
+  // Con el cuadrante de Dirección, las guardias de clase son las del trimestre de hoy (Guardia o Guardia PAC; las que
+  // pierde por el recreo no salen). Las de recreo siguen saliendo del horario de Séneca (09/12/2026).
+  const trimestre = cuadrante ? trimestreEn(cuadrante.trimestres, new Date().toLocaleDateString('sv-SE')) : null;
+  const horas: HoraHorario[] = filas.filter((f) => !trimestre || f[4] !== 'GUARDIA')
+    .map((f) => ({ dia: f[1], desde: f[2], hasta: f[3], grupo: f[4], aula: f[5] || '' }))
+    .concat(trimestre ? trimestre.filas.filter((f) => f[0] === dueno && f[4] !== 'PIERDE')
+      .map((f) => ({ dia: f[1], desde: f[2], hasta: f[3], grupo: f[4], aula: '' })) : []);
   const clases = horas.filter((h) => !h.grupo.startsWith('GUARDIA')).length;
 
   return (
@@ -44,6 +54,9 @@ export default function VerHorario({ docentes, horarios, sustituciones }: Props)
             <h3 className="text-sm font-bold">Horario de {nombreDe(email)}</h3>
             {horas.length > 0 && (
               <p className="text-xs text-slate-500">{clases} horas de clase y {horas.length - clases} de guardia a la semana.</p>
+            )}
+            {trimestre && horas.length > 0 && (
+              <p className="text-xs text-slate-500">Guardias según el cuadrante de Dirección ({trimestre.nombre}).</p>
             )}
             {filas !== propias && sustituyeA && (
               <p className="text-xs text-slate-600">Es el horario de <strong>{nombreDe(sustituyeA.titular)}</strong>, a quien sustituye.</p>

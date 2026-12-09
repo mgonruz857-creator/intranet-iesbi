@@ -34,7 +34,7 @@ function fechasPropuestas(): Record<number, string> {
 }
 
 /** Trimestre que vale en una fecha: el último que ha empezado (o el primero). Igual que el servidor de Guardias. */
-function trimestreEn<T extends { desde: string }>(lista: T[], fecha: string): T | null {
+export function trimestreEn<T extends { desde: string }>(lista: T[], fecha: string): T | null {
   let elegido: T | null = lista[0] || null;
   [...lista].sort((a, b) => a.desde.localeCompare(b.desde)).forEach((t) => { if (t.desde <= fecha) elegido = t; });
   return elegido;
