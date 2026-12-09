@@ -26,6 +26,10 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
 - **Compensar con el grupo de guardia (1.8.0, 04/12/2026, decisión de Miguel Ángel):** las cuentas anteriores (total y
   conflictivos) solo incluyen las guardias de esa misma franja (mismo día de la semana y hora). Así cada docente se
   iguala con los compañeros que tienen guardia a esa hora, y las guardias que haga en otra franja no le restan aquí.
+- **No repetir en el día (1.11.0, 09/12/2026, decisión de Miguel Ángel):** antes que las cuentas de la franja, se prefiere
+  a quien menos ausencias ha cubierto ese mismo día, pero solo entre los que no llevan más de 2 guardias (`TOLERANCIA_DIA`)
+  por encima del que menos lleva en esa franja. Así solo repite si no queda otra opción o si la franja se desequilibraría.
+  El reparto se hace al registrar la ausencia: lo ya asignado no se mueve. Pruebas: `pruebas/guardias_dia.test.mts`.
 - **Cuadrante de Dirección (1.10.0, 09/12/2026, decisión de Miguel Ángel):** el Excel de Dirección «EQUIPOS DE GUARDIA
   TODO EL CURSO» (una hoja por trimestre) se sube en Panel → Horarios y **manda** sobre las guardias del PDF de Séneca, que
   queda solo como comprobación. Lector en `src/nucleo/seneca/cuadranteDireccion.ts` (lee el .xlsx a mano porque hace falta
