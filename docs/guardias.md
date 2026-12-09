@@ -37,6 +37,7 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
   sin las perdidas y con las de un titular de baja pasadas al sustituto. Guardias (`horario_(fecha)`) toma el trimestre de
   la fecha (el último que ha empezado): sus guardias sustituyen a las de clase del horario (las de recreo siguen saliendo
   del horario); las del aula PAC salen en el cuadrante del día como «(aula PAC)» y no entran en el reparto.
+  Panel → Horarios → «Ver el horario de un docente» también lo aplica (trimestre de hoy): «Guardia PAC» y sin las rojas.
   Excel ficticio: `npx tsx pruebas/cuadrante_ficticio.mts salida.xlsx`. Pruebas: `pruebas/guardias_cuadrante.test.mts`.
 - **Cambios:** solo Jefatura/Dirección cambia quién cubre y asigna los grupos sin cubrir; un docente no puede cogerlos (29/11/2026, Guardias 1.7.0).
 - **Registro:** quien cubre (o Jefatura) la marca como hecha y anota incidencias.
