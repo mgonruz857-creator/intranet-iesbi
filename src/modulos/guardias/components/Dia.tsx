@@ -209,10 +209,11 @@ function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Gua
         </table>
       )}
       {sinCubrir > 0 && <p className="mt-2 font-bold">{sinCubrir} {sinCubrir === 1 ? 'hora sin cubrir' : 'horas sin cubrir'}.</p>}
-      {cuadrante.length > 0 && (
+      {/* Las guardias de recreo no salen en el parte impreso (decisión de Miguel Ángel, 09/12/2026) */}
+      {cuadrante.some((f) => !f.recreo) && (
         <div className="mt-4">
           <div className="font-bold mb-1">Profesorado de guardia</div>
-          {cuadrante.map((f) => (
+          {cuadrante.filter((f) => !f.recreo).map((f) => (
             <div key={f.desde + f.hasta}><span className="tabular-nums font-semibold">{f.desde}–{f.hasta}{f.recreo ? ' (recreo)' : ''}:</span> {f.docentes.map((d) => d.nombre + (d.pac ? ' (aula PAC)' : '') + (ausentes.has(d.email) ? ' (ausente)' : '')).join(' · ')}</div>
           ))}
         </div>
