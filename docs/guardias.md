@@ -26,6 +26,18 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
 - **Compensar con el grupo de guardia (1.8.0, 04/12/2026, decisión de Miguel Ángel):** las cuentas anteriores (total y
   conflictivos) solo incluyen las guardias de esa misma franja (mismo día de la semana y hora). Así cada docente se
   iguala con los compañeros que tienen guardia a esa hora, y las guardias que haga en otra franja no le restan aquí.
+- **Cuadrante de Dirección (1.10.0, 09/12/2026, decisión de Miguel Ángel):** el Excel de Dirección «EQUIPOS DE GUARDIA
+  TODO EL CURSO» (una hoja por trimestre) se sube en Panel → Horarios y **manda** sobre las guardias del PDF de Séneca, que
+  queda solo como comprobación. Lector en `src/nucleo/seneca/cuadranteDireccion.ts` (lee el .xlsx a mano porque hace falta
+  el color de la letra): «(PAC)» = guardia en el aula PAC (no cubre ausencias; si un trimestre no trae marcas, hereda las
+  del anterior: son las mismas personas, confirmado por él); en rojo = guardia que ese docente pierde ese trimestre por la
+  de recreo (no la hace). Los nombres se emparejan con el profesorado (diminutivos, erratas de una letra; lo dudoso se
+  elige a mano y se recuerda en `correspondencia_docentes`). El servidor central lo guarda en `cuadrante_guardias`
+  (acción `guardarCuadranteGuardias`, solo panel; se borra al cambiar de curso) y se lo pasa a Guardias en `datosCentro`
+  sin las perdidas y con las de un titular de baja pasadas al sustituto. Guardias (`horario_(fecha)`) toma el trimestre de
+  la fecha (el último que ha empezado): sus guardias sustituyen a las de clase del horario (las de recreo siguen saliendo
+  del horario); las del aula PAC salen en el cuadrante del día como «(aula PAC)» y no entran en el reparto.
+  Excel ficticio: `npx tsx pruebas/cuadrante_ficticio.mts salida.xlsx`. Pruebas: `pruebas/guardias_cuadrante.test.mts`.
 - **Cambios:** solo Jefatura/Dirección cambia quién cubre y asigna los grupos sin cubrir; un docente no puede cogerlos (29/11/2026, Guardias 1.7.0).
 - **Registro:** quien cubre (o Jefatura) la marca como hecha y anota incidencias.
 - **Recuento:** guardias por docente desde el 1 de septiembre (empieza de cero cada curso).

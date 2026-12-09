@@ -1006,6 +1006,7 @@ function doPost(e) {
       case 'guardarPermisos': return salida(guardarPermisos(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
       case 'resolverHorarioPendiente': return salida(resolverHorarioPendiente(req));
+      case 'guardarCuadranteGuardias': return salida(guardarCuadranteGuardias(req));
       case 'gestionarSustitucion': return salida(gestionarSustitucion(req));
       case 'cambiarCurso': return salida(cambiarCurso(req));
       case 'leerCursoArchivado': return salida(leerCursoArchivado(req));
@@ -1589,7 +1590,8 @@ function panelLeer(req) {
   });
   return { ok: true, profesores: profesores, horarios: db.horarios || [], pendientes: db.horarios_pendientes || [],
            sustituciones: db.sustituciones || [], curso: cursoActual(db), cursosArchivados: db.cursos_archivados || [],
-           equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {} };
+           equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {},
+           cuadranteGuardias: db.cuadrante_guardias || null };
 }
 
 /** Panel: cambia los permisos de un docente. Siempre debe quedar al menos un administrador del panel. */
@@ -1705,6 +1707,79 @@ function guardarHorarios(req) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Panel: cuadrante de guardias de Dirección (Excel por trimestre, 09/12/2026). Manda sobre las guardias del PDF de
+ * Séneca en el módulo de Guardias (las de recreo siguen saliendo del horario). trimestres = [{ nombre, desde
+ * 'AAAA-MM-DD', filas: [[correo, día 1-5, 'HH:mm', 'HH:mm', tipo]] }] con tipo GUARDIA, GUARDIA_PAC (aula PAC,
+ * no cubre ausencias) o PIERDE (en rojo: la pierde ese trimestre por la guardia de recreo). borrar: true lo quita.
+ */
+function guardarCuadranteGuardias(req) {
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 20000);
+  try {
+    var db = leerDb(true);
+    var s = sesionPanel(req, db);
+    if (req.borrar === true) {
+      delete db.cuadrante_guardias;
+      registrarAuditoria(db, s.email, 'Horarios', 'Cuadrante de guardias de Dirección quitado.');
+      escribirDb(db);
+      return { ok: true, borrado: true };
+    }
+    var tipos = { GUARDIA: true, GUARDIA_PAC: true, PIERDE: true };
+    var trimestres = [];
+    var total = 0;
+    (Array.isArray(req.trimestres) ? req.trimestres : []).slice(0, 4).forEach(function (t) {
+      if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(String(t.desde || ''))) fallo('FECHA', 'Falta la fecha de inicio de algún trimestre.');
+      var vistas = {};
+      var filas = [];
+      (Array.isArray(t.filas) ? t.filas : []).slice(0, 2000).forEach(function (f) {
+        if (!Array.isArray(f)) return;
+        var email = norm(f[0]), dia = parseInt(f[1], 10), desde = minutosHora(f[2]), hasta = minutosHora(f[3]), tipo = String(f[4] || '');
+        if (!buscarProfesor(db, email) || !(dia >= 1 && dia <= 5) || desde === null || hasta === null || hasta <= desde || !tipos[tipo]) return;
+        var k = email + '|' + dia + '|' + desde;
+        if (vistas[k]) return;
+        vistas[k] = true;
+        filas.push([email, dia, textoHora(desde), textoHora(hasta), tipo]);
+      });
+      total += filas.length;
+      trimestres.push({ nombre: String(t.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 40) || ('Trimestre ' + (trimestres.length + 1)),
+        desde: String(t.desde), filas: filas });
+    });
+    if (!trimestres.length || !total) fallo('VACIO', 'El cuadrante no tiene ninguna guardia de un docente dado de alta.');
+    trimestres.sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; });
+    var sinDocente = (Array.isArray(req.sinDocente) ? req.sinDocente : []).slice(0, 200).map(nombrePendiente).filter(function (n) { return n; });
+    var co = req.correspondencias;
+    if (co && typeof co === 'object' && !Array.isArray(co)) {
+      Object.keys(co).slice(0, 500).forEach(function (n) {
+        var e = norm(co[n]);
+        if (e && buscarProfesor(db, e)) recordarCorrespondencia(db, n, e);
+      });
+    }
+    db.cuadrante_guardias = { archivo: String(req.archivo || '').slice(0, 120), guardado: new Date().toISOString(), por: s.email,
+      trimestres: trimestres, sinDocente: sinDocente };
+    registrarAuditoria(db, s.email, 'Horarios', 'Cuadrante de guardias de Dirección: ' + trimestres.length + ' trimestres, ' + total +
+      ' guardias; ' + sinDocente.length + ' nombres sin docente.');
+    escribirDb(db);
+    return { ok: true, trimestres: trimestres.length, guardias: total, sinDocente: sinDocente.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Cuadrante de Dirección para Guardias, con las guardias de un titular de baja pasadas a su sustituto. */
+function cuadranteParaGuardias(db) {
+  var c = db.cuadrante_guardias;
+  if (!c || !Array.isArray(c.trimestres) || !c.trimestres.length) return null;
+  var presta = {};
+  (db.sustituciones || []).forEach(function (x) { if (x && x.estado === 'ACTIVA') presta[x.titular] = x.sustituto; });
+  return { trimestres: c.trimestres.map(function (t) {
+    return { nombre: t.nombre, desde: t.desde, filas: (t.filas || []).filter(function (f) { return f && f[4] !== 'PIERDE'; }).map(function (f) {
+      var dueno = presta[norm(f[0])];
+      return dueno ? [dueno].concat(f.slice(1)) : f;
+    }) };
+  }) };
 }
 
 function nombrePendiente(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 120); }
@@ -1945,7 +2020,10 @@ function datosParaModulo(db, modulo) {
   // Salidas no necesita las horas de guardia (no son clases con grupo)
   // ni los grupos propios de los horarios (desdobles), que no tienen alumnado en la intranet
   if (modulo === 'salidas') horarios = horarios.filter(function (f) { return f && !/^GUARDIA/.test(String(f[4] || '')) && !esGrupoPropio(f[4]); });
-  return { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios };
+  var r = { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios };
+  // Guardias: el cuadrante de Dirección por trimestre (manda sobre las guardias del horario de Séneca)
+  if (modulo === 'guardias') r.cuadranteGuardias = cuadranteParaGuardias(db);
+  return r;
 }
 
 // ------------------------------------------------------------------ Cambio de curso (Panel del centro)
@@ -2028,6 +2106,7 @@ function cambiarCurso(req) {
     // 5. Horarios nuevos cada curso
     db.horarios = [];
     db.horarios_pendientes = [];
+    delete db.cuadrante_guardias;
 
     // 6. Sustituciones: terminan todas; los sustitutos se dan de baja salvo los que siguen
     var siguen = {};
@@ -2473,7 +2552,7 @@ function guardar(req) {
 var CLAVES_SERVIDOR = ['credenciales_profesores', 'credenciales_v1_alternativas', 'reset_credenciales_emails',
   'migracion_v2', 'saldos_antes_v2', 'horarios', 'permisos_intranet', 'horarios_pendientes', 'sustituciones',
   'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes',
-  'asistencia_aula_pac'];
+  'asistencia_aula_pac', 'cuadrante_guardias'];
 
 /**
  * Lista de lo que la app dice haber cambiado (entrada.cambios). Si existe, de lo demás se conserva

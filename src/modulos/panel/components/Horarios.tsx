@@ -4,6 +4,7 @@ import { llamarApi, GRUPOS, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHo
 import Sustituciones from './Sustituciones';
 import VerHorario from './VerHorario';
 import CompararGuardias, { type PersonaGuardias } from './CompararGuardias';
+import CuadranteDireccion, { type CuadranteGuardado } from './CuadranteDireccion';
 import { AuthService } from '../../convivencia/services/authService';
 import { buscarDocente, grupoAutomatico, grupoPropio, interpretarCuadranteGuardias, interpretarPagina, tipoGuardia, type CuadranteGuardias, type PaginaHorario } from '../../../nucleo/seneca/horarioSeneca';
 
@@ -18,11 +19,13 @@ interface Props {
   /** Texto de grupo de Séneca → grupo de la intranet ('' = no es un grupo), guardado en el servidor. */
   equivalencias: Record<string, string>;
   correspondencias: Record<string, string>;
+  /** Cuadrante de guardias de Dirección (Excel), si se ha guardado. */
+  cuadrante?: CuadranteGuardado | null;
   avisar: (texto: string, error?: boolean) => void;
   alGuardar: () => void;
 }
 
-export default function Horarios({ profesores, horarios, pendientes, sustituciones, equivalencias, correspondencias, avisar, alGuardar }: Props) {
+export default function Horarios({ profesores, horarios, pendientes, sustituciones, equivalencias, correspondencias, cuadrante = null, avisar, alGuardar }: Props) {
   const activos = profesores.filter((p) => p.estado !== 'INACTIVO');
   // En Séneca el nombre viene como "APELLIDOS,NOMBRE"
   const docentes = activos.map((p) => ({ email: p.email.toLowerCase(), nombre: nombreCompleto(p) }));
@@ -31,6 +34,8 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
   return (
     <div className="space-y-4">
       <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios} avisar={avisar} alGuardar={alGuardar} />
+      <CuadranteDireccion docentes={activos.map((p) => ({ email: p.email.toLowerCase(), nombre: p.nombre, apellidos: p.apellidos }))} horarios={horarios}
+        correspondencias={correspondencias} guardado={cuadrante} avisar={avisar} alGuardar={alGuardar} />
       {pendientes.length > 0 && (
         <section className="bg-white border border-amber-200 rounded-2xl p-4 text-sm space-y-3">
           <div>

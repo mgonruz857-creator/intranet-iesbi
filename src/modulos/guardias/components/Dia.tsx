@@ -116,7 +116,7 @@ export default function Dia({ usuario, avisar }: Props) {
         <h2 className="text-sm font-bold">{todas ? 'Profesorado de guardia' : 'Sus horas de guardia'}</h2>
         {!cuadrante.length ? (
           <p className="text-sm text-slate-500">{todas
-            ? 'No hay horas de guardia en el horario de este día (se cargan desde el PDF de Séneca en el Panel del centro).'
+            ? 'No hay horas de guardia este día (se cargan en Panel del centro → Horarios: cuadrante de Dirección o PDF de Séneca).'
             : 'No tiene horas de guardia este día según su horario.'}</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -124,8 +124,12 @@ export default function Dia({ usuario, avisar }: Props) {
               <div key={f.desde + f.hasta} className={'rounded-xl border p-3 text-sm ' + (f.recreo ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200')}>
                 <div className="font-semibold tabular-nums">{f.desde}–{f.hasta}{f.recreo && <span className="ml-1.5 text-xs text-amber-800">Recreo</span>}</div>
                 <div className="text-xs text-slate-600 mt-1">{todas
-                  ? f.docentes.map((d) => d.nombre + (ausentesHoy.has(d.email) ? ' (ausente)' : '')).join(' · ')
-                  : (() => { const otros = f.docentes.filter((d) => d.email !== usuario.email); return otros.length ? 'Con ' + otros.map((d) => d.nombre).join(' · ') : 'Usted solo'; })()}</div>
+                  ? f.docentes.map((d) => d.nombre + (d.pac ? ' (aula PAC)' : '') + (ausentesHoy.has(d.email) ? ' (ausente)' : '')).join(' · ')
+                  : (() => {
+                      if (f.docentes.some((d) => d.email === usuario.email && d.pac)) return 'Guardia en el aula PAC';
+                      const otros = f.docentes.filter((d) => d.email !== usuario.email && !d.pac);
+                      return otros.length ? 'Con ' + otros.map((d) => d.nombre).join(' · ') : 'Usted solo';
+                    })()}</div>
               </div>
             ))}
           </div>
@@ -149,7 +153,8 @@ function horasSinCubrir(guardias: Guardia[], cuadrante: FranjaCuadrante[]) {
     if (g.propia) continue;
     const k = g.desde + '-' + g.hasta;
     if (!horas.has(k)) {
-      const docentes = new Set(cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.map((d) => d.email))
+      // Los del aula PAC no cubren ausencias (cuadrante de Dirección)
+      const docentes = new Set(cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.filter((d) => !d.pac).map((d) => d.email))
         .filter((e) => !ausentes.has(e)));
       horas.set(k, { desde: g.desde, hasta: g.hasta, grupos: 0, docentes: docentes.size, sinCubrir: [] });
     }
@@ -208,7 +213,7 @@ function ParteDia({ fecha, guardias, cuadrante }: { fecha: string; guardias: Gua
         <div className="mt-4">
           <div className="font-bold mb-1">Profesorado de guardia</div>
           {cuadrante.map((f) => (
-            <div key={f.desde + f.hasta}><span className="tabular-nums font-semibold">{f.desde}–{f.hasta}{f.recreo ? ' (recreo)' : ''}:</span> {f.docentes.map((d) => d.nombre + (ausentes.has(d.email) ? ' (ausente)' : '')).join(' · ')}</div>
+            <div key={f.desde + f.hasta}><span className="tabular-nums font-semibold">{f.desde}–{f.hasta}{f.recreo ? ' (recreo)' : ''}:</span> {f.docentes.map((d) => d.nombre + (d.pac ? ' (aula PAC)' : '') + (ausentes.has(d.email) ? ' (ausente)' : '')).join(' · ')}</div>
           ))}
         </div>
       )}
@@ -223,7 +228,7 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
   const [abierta, setAbierta] = useState(false);
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
-  const deGuardia = cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes);
+  const deGuardia = cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.filter((d) => !d.pac));
 
   async function accion(nombre: string, datos: Record<string, unknown>, ok: string) {
     setOcupado(true);

@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarClock, CalendarRange, DatabaseBackup, Graduation
 import { llamarApi, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from './api';
 import Profesorado from './components/Profesorado';
 import Horarios from './components/Horarios';
+import type { CuadranteGuardado } from './components/CuadranteDireccion';
 import CursoEscolar, { type CursoArchivado } from './components/CursoEscolar';
 
 // Gestión de profesorado, alumnado y copias: usa las pantallas de convivencia (se cargan al abrirla)
@@ -20,6 +21,7 @@ export default function App() {
   const [correspondencias, setCorrespondencias] = useState<Record<string, string>>({});
   const [pendientes, setPendientes] = useState<HorarioPendiente[]>([]);
   const [sustituciones, setSustituciones] = useState<Sustitucion[]>([]);
+  const [cuadrante, setCuadrante] = useState<CuadranteGuardado | null>(null);
   const [curso, setCurso] = useState('');
   const [archivados, setArchivados] = useState<CursoArchivado[]>([]);
   const [error, setError] = useState('');
@@ -43,6 +45,7 @@ export default function App() {
     setCorrespondencias((r.correspondencias || {}) as Record<string, string>);
     setPendientes((r.pendientes || []) as HorarioPendiente[]);
     setSustituciones((r.sustituciones || []) as Sustitucion[]);
+    setCuadrante((r.cuadranteGuardias || null) as CuadranteGuardado | null);
     setCurso(String(r.curso || ''));
     setArchivados((r.cursosArchivados || []) as CursoArchivado[]);
   }, []);
@@ -110,7 +113,7 @@ export default function App() {
         ) : pestana === 'permisos' ? (
           <Profesorado profesores={profesores} horarios={horarios} avisar={avisar} alCambiar={setProfesores} />
         ) : (
-          <Horarios profesores={profesores} horarios={horarios} pendientes={pendientes} sustituciones={sustituciones} equivalencias={equivalencias} correspondencias={correspondencias} avisar={avisar} alGuardar={cargar} />
+          <Horarios profesores={profesores} horarios={horarios} pendientes={pendientes} sustituciones={sustituciones} equivalencias={equivalencias} correspondencias={correspondencias} cuadrante={cuadrante} avisar={avisar} alGuardar={cargar} />
         )}
       </main>
       {aviso && (
