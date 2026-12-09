@@ -685,6 +685,11 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                     <option key={g.codigo} value={g.codigo}>{g.etiqueta} ({g.codigo})</option>
                   ))}
                 </optgroup>
+                <optgroup label="── FP Básica ──">
+                  {LISTA_GRUPOS_OFICIALES.filter(g => g.etapa === 'FPB').map(g => (
+                    <option key={g.codigo} value={g.codigo}>{g.etiqueta}</option>
+                  ))}
+                </optgroup>
 
                 <optgroup label="── E.S.O. ──">
                   {LISTA_GRUPOS_OFICIALES.filter(g => g.etapa === 'ESO').map(g => (
@@ -1685,6 +1690,11 @@ export const CarnetListView: React.FC<CarnetListViewProps> = ({
                     <optgroup label="── Ciclos Formativos ──">
                       {LISTA_GRUPOS_OFICIALES.filter(g => g.etapa === 'CICLOS').map(g => (
                         <option key={g.codigo} value={g.codigo}>{g.etiqueta} ({g.codigo})</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="── FP Básica ──">
+                      {LISTA_GRUPOS_OFICIALES.filter(g => g.etapa === 'FPB').map(g => (
+                        <option key={g.codigo} value={g.codigo}>{g.etiqueta}</option>
                       ))}
                     </optgroup>
                     <optgroup label="── E.S.O. ──">
