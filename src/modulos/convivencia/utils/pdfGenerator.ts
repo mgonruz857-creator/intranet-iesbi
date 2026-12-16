@@ -6,6 +6,7 @@
 import { jsPDF } from 'jspdf';
 import { Sancion, Alumno } from '../types/convivencia';
 import { MATRIZ_ROF_CATALOG, obtenerTipificacionNormativa } from '../data/rofCatalog';
+import { repartirPorTrimestres } from './trimestres';
 
 import iesCrestUrl from '../assets/images/logo_rectangular_iesbi.png';
 import juntaLogoUrl from '../assets/images/junta_andalucia_logo.jpg';
@@ -408,6 +409,8 @@ export interface MemoriaStatsData {
   topRof?: Array<{ codigo: string; count: number; puntos: number }>;
   topMaterias?: Array<[string, number]>;
   sancionesList: Sancion[];
+  /** Fechas de inicio de los trimestres guardadas en el Panel del centro (cuadrante de guardias), si las hay. */
+  iniciosTrimestre?: string[];
 }
 
 /**
@@ -805,9 +808,8 @@ export async function generateMemoriaConvivenciaPdf(
   doc.text('4. DISTRIBUCIÓN TRIMESTRAL Y DILIGENCIA PREVENTIVA', marginX, curY);
   curY += 3;
 
-  const t1 = stats.monthlyCounts.slice(0, 3).reduce((acc, c) => acc + c.count, 0);
-  const t2 = stats.monthlyCounts.slice(3, 7).reduce((acc, c) => acc + c.count, 0);
-  const t3 = stats.monthlyCounts.slice(7).reduce((acc, c) => acc + c.count, 0);
+  // Por las fechas de trimestre del panel (si son de este curso) o, si no, Sep-Dic / Ene-Mar / Abr-Jun
+  const [t1, t2, t3] = repartirPorTrimestres(stats.sancionesList.map((x) => x.fecha), stats.academicYear, stats.iniciosTrimestre || []);
 
   const trimW = (contentWidth - 4) / 3;
   const trimH = 14;
@@ -829,9 +831,9 @@ export async function generateMemoriaConvivenciaPdf(
     doc.text(subtitle, x + 3, curY + 12);
   };
 
-  drawTrimBox(marginX, '1er Trimestre (Sep - Dic)', t1, 'Adaptación e inicio de curso');
-  drawTrimBox(marginX + trimW + 2, '2º Trimestre (Ene - Mar)', t2, 'Consolidación académica');
-  drawTrimBox(marginX + (trimW + 2) * 2, '3er Trimestre (Abr - Jun)', t3, 'Evaluación y cierre');
+  drawTrimBox(marginX, `${t1.titulo} (${t1.rango})`, t1.count, 'Adaptación e inicio de curso');
+  drawTrimBox(marginX + trimW + 2, `${t2.titulo} (${t2.rango})`, t2.count, 'Consolidación académica');
+  drawTrimBox(marginX + (trimW + 2) * 2, `${t3.titulo} (${t3.rango})`, t3.count, 'Evaluación y cierre');
 
   drawFooter(1);
 

@@ -45,6 +45,7 @@ export interface DriveDatabaseState {
   curso_actual?: string;
   cursos_archivados?: unknown[];
   mi_horario?: unknown[];
+  cuadrante_guardias?: { trimestres?: Array<{ desde?: string }> } | null;
 }
 
 export class GoogleDriveSyncService {
@@ -210,6 +211,11 @@ export class GoogleDriveSyncService {
       // Curso escolar (lo decide el servidor; se cambia desde el Panel del centro) y cursos ya cerrados
       if (typeof remoteData.curso_actual === 'string') StorageService.setCursoActual(remoteData.curso_actual);
       if (Array.isArray(remoteData.cursos_archivados)) StorageService.setCursosArchivadosServidor(remoteData.cursos_archivados);
+      // Fechas de los trimestres (cuadrante de guardias del Panel): solo vienen en la lectura de un administrador
+      if (AuthService.isAdmin(AuthService.getCurrentUser())) {
+        const trim = remoteData.cuadrante_guardias?.trimestres;
+        StorageService.setIniciosTrimestre(Array.isArray(trim) ? trim.map((t) => String(t?.desde || '')).filter(Boolean) : []);
+      }
       if (Array.isArray(remoteData.mi_horario)) StorageService.setMiHorario(AuthService.getCurrentUser()?.email || '', remoteData.mi_horario);
 
       let localHasPendingData = false;
