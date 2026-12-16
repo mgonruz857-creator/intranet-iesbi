@@ -684,6 +684,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         topRof: rofBreakdown.slice(0, 6).map(r => ({ codigo: r[0], count: r[1].count, puntos: r[1].puntos })),
         topMaterias: materiasBreakdown,
         sancionesList: datasetYearA,
+        iniciosTrimestre: StorageService.getIniciosTrimestre(),
       }, alumnos);
     } catch (err) {
       console.error('Error al generar PDF de la Memoria:', err);

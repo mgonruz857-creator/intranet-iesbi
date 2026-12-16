@@ -2701,6 +2701,21 @@ export class StorageService {
     } catch { return []; }
   }
 
+  /**
+   * Fechas de inicio de los trimestres (AAAA-MM-DD) del cuadrante de guardias del Panel del centro. Solo llegan
+   * en la lectura completa de un administrador (los únicos que ven Estadísticas); sin cuadrante, lista vacía.
+   */
+  static setIniciosTrimestre(fechas: string[]): void {
+    try { localStorage.setItem('convivencia_inicios_trimestre', JSON.stringify(fechas || [])); } catch { /* sin espacio */ }
+  }
+
+  static getIniciosTrimestre(): string[] {
+    try {
+      const d = JSON.parse(localStorage.getItem('convivencia_inicios_trimestre') || '[]');
+      return Array.isArray(d) ? d.filter((x) => typeof x === 'string') : [];
+    } catch { return []; }
+  }
+
   static setCursosArchivadosServidor(lista: CursoArchivadoServidor[]): void {
     memoryCursosServidor = Array.isArray(lista) ? lista.filter((c) => c && c.id_curso) : [];
   }

@@ -262,3 +262,7 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
 - [x] 09/12: Convivencia → Carnet de puntos: el desplegable de grupos (y el de la ficha para cambiar de grupo a un
       alumno) no ofrecía 1º ni 2º de FP Básica: solo pintaba Ciclos, ESO y Bachillerato, y la FPB tiene su propia
       etapa. Añadido el apartado «FP Básica». Solo web.
+- [x] 16/12: Convivencia → Estadísticas → Descargar PDF (Memoria): diciembre contaba en el 2º trimestre (reparto
+      por meses heredado de la app de convivencia: Sep-Nov / Dic-Mar / Abr-Jun). Ahora usa las fechas de inicio de
+      trimestre del cuadrante de guardias (Panel → Horarios) si son del curso de la memoria; si no, Sep-Dic / Ene-Mar /
+      Abr-Jun. Los recuadros muestran las fechas reales. `utils/trimestres.ts`, prueba `memoria_trimestres`. Solo web.
