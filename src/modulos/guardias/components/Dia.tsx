@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Printer, RefreshCw, UserCog } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, Printer, RefreshCw, Undo2, UserCog, XCircle } from 'lucide-react';
 import { llamarApi } from '../api';
 import { etiquetaGrupo } from '../../panel/api';
 import { descargarBase64, fechaLarga, hoyTexto, sumarDias, type Avisar, type FranjaCuadrante, type Guardia, type UsuarioGuardias } from '../tipos';
@@ -92,7 +92,7 @@ export default function Dia({ usuario, avisar }: Props) {
             ))}
           </ul>
           <p className="text-xs font-semibold">El parte del día no se puede imprimir hasta que todos los grupos estén cubiertos.</p>
-          <p className="text-xs">Asigne a un docente más de un grupo: pulse «Tarea» en la guardia sin cubrir y elija quién la cubre en «Cambiar quién la cubre» (se indica quién cubre ya otro grupo a esa hora).</p>
+          <p className="text-xs">Asigne a un docente más de un grupo: en la guardia sin cubrir, elija quién la cubre en el desplegable «Cubre» (se indica quién cubre ya otro grupo a esa hora). Si el docente ya no falta, pulse «No hace falta».</p>
         </div>
       )}
 
@@ -229,6 +229,8 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
   const [abierta, setAbierta] = useState(false);
   const [incidencias, setIncidencias] = useState(g.incidencias);
   const [ocupado, setOcupado] = useState(false);
+  // Jefatura/Dirección gestiona la guardia desde la propia fila (no la de su propia ausencia)
+  const gestiona = usuario.jefatura && !g.propia;
   const deGuardia = cuadrante.filter((f) => !f.recreo && f.desde < g.hasta && g.desde < f.hasta).flatMap((f) => f.docentes.filter((d) => !d.pac));
 
   async function accion(nombre: string, datos: Record<string, unknown>, ok: string) {
@@ -237,6 +239,38 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
     setOcupado(false);
     avisar(r.ok ? ok : r.mensaje || 'No se ha podido guardar.', !r.ok);
     if (r.ok) alCambiar();
+  }
+
+  /**
+   * Jefatura/Dirección (17/12/2026, petición de Miguel Ángel): quitar esta hora porque ya no hace falta cubrirla (el
+   * docente ha vuelto antes…). Si a la misma ausencia le quedan horas después ese día, ofrece quitarlas también.
+   * Usa «quitarHora» del servidor: si no quedan horas, la ausencia se anula sola.
+   */
+  async function noHaceFalta() {
+    if (!confirm(`¿Quitar la guardia de ${g.desde} a ${g.hasta} (${etiquetaGrupo(g.grupo)}, ausente: ${g.ausente || '—'})? Ya no hará falta cubrirla.`)) return;
+    const siguientes = g.idAusencia
+      ? todasDelDia.filter((o) => o.id !== g.id && o.idAusencia === g.idAusencia && o.desde > g.desde && o.estado !== 'HECHA')
+        .sort((a, b) => a.desde.localeCompare(b.desde))
+      : [];
+    const tambien = siguientes.length > 0 && confirm(
+      `${g.ausente || 'Este docente'} tiene ${siguientes.length === 1 ? 'otra hora' : siguientes.length + ' horas'} más tarde este día (` +
+      siguientes.map((o) => o.desde).join(', ') + `).\n\n¿Quitar también ${siguientes.length === 1 ? 'esa' : 'esas'}?\n` +
+      'Aceptar: quitar todas. Cancelar: quitar solo esta.');
+    const ids = [g.id, ...(tambien ? siguientes.map((o) => o.id) : [])];
+    setOcupado(true);
+    let quitadas = 0;
+    let anulada = false;
+    let error = '';
+    for (const id of ids) {
+      const r = await llamarApi<{ ausenciaAnulada?: boolean }>('quitarHora', { id });
+      if (!r.ok) { error = r.mensaje || 'No se ha podido quitar la hora.'; break; }
+      quitadas++;
+      if (r.ausenciaAnulada) anulada = true;
+    }
+    setOcupado(false);
+    if (error) avisar(quitadas ? `Se han quitado ${quitadas} de ${ids.length} horas. ${error}` : error, true);
+    else avisar((quitadas === 1 ? 'Guardia quitada.' : `${quitadas} guardias quitadas.`) + (anulada ? ' No le quedan horas: la ausencia se ha anulado.' : ''));
+    if (quitadas) alCambiar();
   }
 
   async function descargar() {
@@ -253,6 +287,40 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
           <div className="font-semibold">{etiquetaGrupo(g.grupo)}{g.aula && <span className="font-normal text-slate-500"> · Aula {g.aula}</span>}</div>
           <div className="text-xs text-slate-500">Ausente: {g.ausente}{g.motivo !== undefined && g.motivo && <span> · Motivo: {g.motivo}</span>}</div>
         </div>
+        {gestiona ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+            {g.estado === 'HECHA' ? (
+              <div className="text-right">
+                <div className="text-slate-700">{g.asignadaNombre}</div>
+                <div className="text-xs text-emerald-700 font-semibold flex items-center gap-1 justify-end"><CheckCircle2 className="w-3.5 h-3.5" /> Hecha</div>
+              </div>
+            ) : (
+              <label className={'flex items-center gap-1.5 text-xs font-semibold ' + (g.asignada ? 'text-slate-600' : 'text-red-700')}>
+                <UserCog className="w-4 h-4" /> Cubre:
+                <SelectorCubre g={g} todasDelDia={todasDelDia} profesorado={profesorado} deGuardia={deGuardia} disabled={ocupado}
+                  alElegir={(email) => accion('asignar', { email }, email ? 'Guardia reasignada.' : 'Guardia sin cubrir.')} />
+              </label>
+            )}
+            {g.estado === 'HECHA' ? (
+              <button disabled={ocupado} onClick={() => accion('marcarHecha', { incidencias: g.incidencias, hecha: false }, 'Guardia pendiente de nuevo.')}
+                className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                <Undo2 className="w-4 h-4" /> Deshacer
+              </button>
+            ) : (
+              <>
+                <button disabled={ocupado || !g.asignada} onClick={() => accion('marcarHecha', { incidencias: g.incidencias, hecha: true }, 'Guardia marcada como hecha.')}
+                  title={g.asignada ? 'Marcar como hecha' : 'Primero elija quién la cubre'}
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-40">
+                  <CheckCircle2 className="w-4 h-4" /> Hecha
+                </button>
+                <button disabled={ocupado} onClick={noHaceFalta} title="El docente ya no falta: quitar esta guardia"
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-xl border border-red-200 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                  <XCircle className="w-4 h-4" /> No hace falta
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
         <div className="text-sm text-right">
           {g.propia ? (
             <div className="text-slate-500">Su ausencia</div>
@@ -263,6 +331,7 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
           )}
           {g.estado === 'HECHA' && <div className="text-xs text-emerald-700 font-semibold flex items-center gap-1 justify-end"><CheckCircle2 className="w-3.5 h-3.5" /> Hecha</div>}
         </div>
+        )}
         <button onClick={() => setAbierta(!abierta)} className="min-h-[40px] px-3 rounded-xl border border-sky-200 text-sm font-semibold text-sky-700 hover:bg-sky-50 self-center">
           {abierta ? 'Cerrar' : 'Tarea'}
         </button>
@@ -282,38 +351,45 @@ function FilaGuardia({ g, todasDelDia, profesorado, usuario, cuadrante, avisar, 
               <div className="flex flex-wrap gap-2">
                 <button disabled={ocupado} onClick={() => accion('marcarHecha', { incidencias, hecha: true }, 'Guardia marcada como hecha.')}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50">
-                  <CheckCircle2 className="w-4 h-4" /> {g.estado === 'HECHA' ? 'Guardar incidencias' : 'Marcar como hecha'}
+                  <CheckCircle2 className="w-4 h-4" /> {g.estado === 'HECHA' ? 'Guardar incidencias' : gestiona ? 'Guardar incidencias y marcar como hecha' : 'Marcar como hecha'}
                 </button>
-                {g.estado === 'HECHA' && (
+                {g.estado === 'HECHA' && !gestiona && (
                   <button disabled={ocupado} onClick={() => accion('marcarHecha', { incidencias, hecha: false }, 'Guardia pendiente de nuevo.')}
                     className="min-h-[40px] px-4 rounded-xl border border-slate-200 text-sm font-semibold hover:bg-slate-50">Deshacer</button>
                 )}
               </div>
             </div>
           )}
-          {usuario.jefatura && g.estado !== 'HECHA' && (
-            <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <UserCog className="w-4 h-4" /> Cambiar quién la cubre:
-              <select value={g.asignada} disabled={ocupado} onChange={(e) => accion('asignar', { email: e.target.value }, 'Guardia reasignada.')}
-                className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
-                <option value="">Sin cubrir</option>
-                <optgroup label="De guardia a esa hora">
-                  {deGuardia.map((d) => {
-                    const otra = todasDelDia.find((o) => o.id !== g.id && o.asignada === d.email && o.desde < g.hasta && g.desde < o.hasta);
-                    return <option key={d.email} value={d.email}>{d.nombre} {otra ? `(ya cubre ${etiquetaGrupo(otra.grupo)})` : '(libre)'}</option>;
-                  })}
-                </optgroup>
-                {profesorado.length > 0 && (
-                  <optgroup label="Otro docente">
-                    {profesorado.filter((d) => !deGuardia.some((x) => x.email === d.email)).map((d) => <option key={d.email} value={d.email}>{d.nombre}</option>)}
-                  </optgroup>
-                )}
-                {g.asignada && !deGuardia.some((d) => d.email === g.asignada) && !profesorado.some((d) => d.email === g.asignada) && <option value={g.asignada}>{g.asignadaNombre}</option>}
-              </select>
-            </label>
-          )}
         </div>
       )}
     </li>
+  );
+}
+
+interface SelectorProps {
+  g: Guardia; todasDelDia: Guardia[]; profesorado: { email: string; nombre: string }[];
+  deGuardia: { email: string; nombre: string }[]; disabled: boolean; alElegir: (email: string) => void;
+}
+
+/** Desplegable «Cubre» de Jefatura/Dirección: primero quien está de guardia a esa hora (libre o qué grupo cubre ya). */
+function SelectorCubre({ g, todasDelDia, profesorado, deGuardia, disabled, alElegir }: SelectorProps) {
+  return (
+    <select value={g.asignada} disabled={disabled} onChange={(e) => alElegir(e.target.value)}
+      aria-label={'Quién cubre ' + etiquetaGrupo(g.grupo) + ' de ' + g.desde + ' a ' + g.hasta}
+      className={'max-w-56 rounded-lg border px-2 py-1.5 text-xs font-normal ' + (g.asignada ? 'border-slate-200 text-slate-800' : 'border-red-300 bg-red-50 text-red-800 font-semibold')}>
+      <option value="">Sin cubrir</option>
+      <optgroup label="De guardia a esa hora">
+        {deGuardia.map((d) => {
+          const otra = todasDelDia.find((o) => o.id !== g.id && o.asignada === d.email && o.desde < g.hasta && g.desde < o.hasta);
+          return <option key={d.email} value={d.email}>{d.nombre} {otra ? `(ya cubre ${etiquetaGrupo(otra.grupo)})` : '(libre)'}</option>;
+        })}
+      </optgroup>
+      {profesorado.length > 0 && (
+        <optgroup label="Otro docente">
+          {profesorado.filter((d) => !deGuardia.some((x) => x.email === d.email)).map((d) => <option key={d.email} value={d.email}>{d.nombre}</option>)}
+        </optgroup>
+      )}
+      {g.asignada && !deGuardia.some((d) => d.email === g.asignada) && !profesorado.some((d) => d.email === g.asignada) && <option value={g.asignada}>{g.asignadaNombre}</option>}
+    </select>
   );
 }

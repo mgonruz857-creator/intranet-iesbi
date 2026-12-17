@@ -56,6 +56,8 @@ Igual que con convivencia: los cambios nuevos de salidas, mejor hacerlos ya en l
       tutoría pasan al sustituto; el titular de baja no recibe nada. Si el sustituto se va, se asigna otro (con opción
       de darlo de baja). Al volver el titular, todo vuelve a él y se puede dar de baja al sustituto
       (acción `gestionarSustitucion`, datos en `sustituciones`).
+- [x] 17/12/2026: en «Día», Jefatura/Dirección tiene en cada fila «Cubre», «Hecha» y «No hace falta» (quita la hora y,
+      si quiere, las siguientes de esa ausencia). Solo web (ver `docs/guardias.md`).
 
 ## Pendiente (cuando proceda) – Panel de control unificado
 
