@@ -11,6 +11,7 @@
  */
 import * as XLSX from 'xlsx';
 import { normalizarNombre } from './horarioSeneca';
+import { franjaHora } from '../jornada.ts';
 
 export type TipoCuadrante = 'GUARDIA' | 'GUARDIA_PAC' | 'PIERDE';
 
@@ -27,7 +28,7 @@ export interface CeldaCuadrante {
 
 export interface TrimestreCuadrante { numero: number; hoja: string; celdas: CeldaCuadrante[] }
 
-/** Horas del centro por si la columna A no trae la franja. */
+/** Horas del centro por si la columna A no trae la franja (las de Panel → Horario y normas; estas, si faltan). */
 export const HORAS_CENTRO: Record<number, [string, string]> = {
   1: ['08:30', '09:30'], 2: ['09:30', '10:30'], 3: ['10:30', '11:30'], 4: ['12:00', '13:00'], 5: ['13:00', '14:00'], 6: ['14:00', '15:00'],
 };
@@ -178,7 +179,7 @@ export function interpretarCuadranteDireccion(hojas: Hoja[]): TrimestreCuadrante
         if (m && Number(m[1]) >= 1 && Number(m[1]) <= 6) {
           hora = Number(m[1]);
           const hh = (x: string, y: string) => x.padStart(2, '0') + ':' + y;
-          [desde, hasta] = m[2] ? [hh(m[2], m[3]), hh(m[4], m[5])] : HORAS_CENTRO[hora];
+          [desde, hasta] = m[2] ? [hh(m[2], m[3]), hh(m[4], m[5])] : (franjaHora(hora) || HORAS_CENTRO[hora]);
         } else if (t) hora = 0; // leyenda u otra cosa: deja de leer hasta la hora siguiente
       }
       if (!hora) return;

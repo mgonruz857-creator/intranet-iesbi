@@ -78,7 +78,7 @@ export default function DialogoSalida({ alumno, estado, cerrar, hecho, fallo }: 
         {!bloqueo && franja.preferente && !duplicado && <Caja tono="verde">Hora recomendada: la salida se autoriza directamente.</Caja>}
         {restringida && (
           <Caja tono="rojo">
-            A 1ª y 4ª hora no se sale al baño. Solo usted, como profesor, puede autorizar una excepción.
+            A {franja.nombre.replace(/ \(recomendada\)$/, '')} no se sale al baño. Solo usted, como profesor, puede autorizar una excepción.
             <label className="flex items-start gap-2 mt-2 font-semibold cursor-pointer">
               <input type="checkbox" checked={excepcionHora} onChange={(e) => setExcepcionHora(e.target.checked)} className="mt-0.5 w-4 h-4" />
               <span>Autorizo esta salida como excepción</span>

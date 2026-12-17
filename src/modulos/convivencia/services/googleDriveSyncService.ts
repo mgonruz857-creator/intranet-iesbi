@@ -11,6 +11,7 @@ import { llamarApi } from './apiService';
 import { guardarCola, restaurarCola } from './colaPendiente';
 import { tomarDatosIniciales } from './datosIniciales';
 import { aplicarGruposCentro } from '../../../nucleo/grupos';
+import { aplicarNormasCentro } from '../../../nucleo/jornada';
 
 export const EVENTO_ESTADO_GUARDADO = 'sigc-estado-guardado';
 
@@ -220,6 +221,7 @@ export class GoogleDriveSyncService {
       if (Array.isArray(remoteData.mi_horario)) StorageService.setMiHorario(AuthService.getCurrentUser()?.email || '', remoteData.mi_horario);
       // Grupos del centro (Panel → Grupos); null = los de siempre
       if ('grupos_centro' in remoteData) aplicarGruposCentro(remoteData.grupos_centro);
+      if ('normas_centro' in remoteData) aplicarNormasCentro(remoteData.normas_centro);
 
       let localHasPendingData = false;
 

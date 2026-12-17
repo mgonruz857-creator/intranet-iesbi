@@ -284,3 +284,12 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       fase 3 encender/apagar módulos desde el Panel.
       Arreglo (aviso de Miguel Ángel): un grupo nuevo salía al final de las listas; ahora va junto a los de su etapa y
       curso (1º ESO E detrás de 1º ESO D) en Convivencia, Panel y Horarios (`ordenarGrupos`). Solo web.
+- [x] 17/12: **Panel → Horario y normas** (fase 2 de «todo desde el panel»). Horas de clase (6) y recreo, y normas de
+      Salidas: qué se permite en cada hora (recomendada / con motivo / no se sale salvo excepción), máximo fuera por
+      edificio y por grupo, minutos para volver. Sin guardar nunca, las de siempre (`NORMAS_POR_DEFECTO` en
+      `src/nucleo/jornada.ts`). Servidor central: clave `normas_centro` (en `CLAVES_SERVIDOR`), acción
+      `guardarNormasCentro` (solo panel, comprueba las horas, auditoría), `panelLeer` y `datosParaModulo` las mandan.
+      Salidas 1.7.0 (`normasSalidas_`) arma las franjas, bloques, cupos y mensajes con ellas. El Excel de guardias de
+      Dirección usa estas horas si una fila no trae la hora. No cambian: horarios del PDF de Séneca (traen sus horas) ni
+      los tramos de los partes de Convivencia (texto guardado). Prueba `normas_centro` (en `test:acceso`). Hace falta
+      pegar Intranet.gs y Salidas.gs (+ Guardias.gs igual) y nueva versión. Pendiente: fase 3 (encender/apagar módulos).

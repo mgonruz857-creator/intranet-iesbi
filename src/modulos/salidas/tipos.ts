@@ -56,6 +56,8 @@ export interface Estado {
   franja: Franja;
   reloj_simulado: boolean;
   cupo: { global: number; edificio?: number; aula: number; minutos: number; min_justificacion: number; min_excepcional: number };
+  /** Textos de las normas en uso (Salidas 1.7.0; Panel → Horario y normas). Sin ellos, los de siempre. */
+  normas?: { jornada: string; recreo: string; recomendadas: string; restringidas: string };
   grupos: string[];
   grupo: string;
   /** Edificio del grupo elegido ('' si no hay grupo) */
