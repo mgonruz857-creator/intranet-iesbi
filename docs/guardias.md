@@ -92,3 +92,12 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
 - Pruebas: `pruebas/guardias.test.mts`. Local: `pruebas/guardias/servidor-local.mjs` (puerto 8789).
 
 - Grupos conflictivos (1.12.0, 17/12/2026): los marca el Panel → Grupos (llegan en `grupos` de `datosCentro`); sin lista del Panel, la regla de siempre (FP, FPB, 3º ESO A, 3º ESO C, 4º ESO A). Los `G:` nunca son conflictivos.
+
+## Botones de Jefatura en «Día» (17/12/2026)
+
+Petición de Miguel Ángel: Jefatura/Dirección gestiona cada guardia desde su fila, sin abrir «Tarea»:
+- **Cubre:** desplegable para elegir quién la cubre (en rojo si está sin cubrir).
+- **Hecha** / **Deshacer**: marca la guardia como hecha (las incidencias siguen dentro de «Tarea»).
+- **No hace falta**: quita esa hora de la ausencia (acción `quitarHora`) porque el docente ha vuelto; si le quedan
+  horas después ese día, pregunta si quitarlas también. Si no le quedan horas, la ausencia se anula sola.
+Solo web; el servidor no cambia. El profesorado ve la fila como antes.

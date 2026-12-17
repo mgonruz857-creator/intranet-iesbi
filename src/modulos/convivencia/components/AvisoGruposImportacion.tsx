@@ -29,8 +29,8 @@ export default function AvisoGruposImportacion({ revision }: { revision: Revisio
           </ul>
           <p>
             <strong>No se puede importar hasta resolverlo.</strong> Si es una errata, corrija el curso en el archivo y vuelva a
-            subirlo. Si es un grupo nuevo del centro (por ejemplo, un 1º ESO E o un ciclo nuevo), hay que añadirlo antes a la
-            intranet: es un cambio del programa que debe pedir a la persona responsable de la intranet.
+            subirlo. Si es un grupo nuevo del centro (por ejemplo, un 1º ESO E o un ciclo nuevo), añádalo antes en Panel → Grupos
+            (y guarde), o escriba en «Otros nombres» del grupo que corresponda este nombre, y vuelva a elegir el archivo.
           </p>
         </div>
       )}
@@ -43,8 +43,8 @@ export default function AvisoGruposImportacion({ revision }: { revision: Revisio
           <p className="font-semibold">{sinAlumnado.map(etiqueta).join(' · ')}</p>
           <p>
             Compruebe si ya no existen este curso o si faltan en el archivo. Si faltan, no importe: pida el listado completo.
-            Si ya no existen, puede importar (a su alumnado se le propone la baja abajo); esos grupos seguirán apareciendo
-            vacíos en las listas hasta que se quiten del programa (pídalo a la persona responsable de la intranet).
+            Si ya no existen, puede importar (a su alumnado se le propone la baja abajo) y después retirarlos en
+            Panel → Grupos para que dejen de salir en las listas.
           </p>
         </div>
       )}
