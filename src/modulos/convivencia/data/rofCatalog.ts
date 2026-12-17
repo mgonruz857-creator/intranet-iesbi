@@ -9,6 +9,7 @@ import {
   MedidaInmediataAdoptada,
   InfraccionROFDef 
 } from '../types/convivencia';
+import { etapaDeGrupo } from '../../../nucleo/grupos';
 
 /**
  * CATÁLOGO OFICIAL DE CONDUCTAS Y PUNTUACIONES · VERSIÓN 0
@@ -366,6 +367,9 @@ export function obtenerTipificacionNormativa(codigo: string): {
  */
 export function esGrupoInformatica(grupo?: string): boolean {
   if (!grupo) return false;
+  // Grupos del Panel: la FP Básica (la de Informática y cualquier otra que se dé de alta) tiene este régimen
+  const etapa = etapaDeGrupo(grupo);
+  if (etapa) return etapa === 'FPB';
   const g = grupo.trim().toUpperCase();
   return (
     g === '1_INF' ||
@@ -390,6 +394,8 @@ export function esGrupoInformatica(grupo?: string): boolean {
  */
 export function esGrupoCicloFP(grupo?: string): boolean {
   if (!grupo) return false;
+  const etapa = etapaDeGrupo(grupo);   // grupos del Panel (también ciclos nuevos)
+  if (etapa) return etapa === 'CICLOS';
   const g = grupo.trim().toUpperCase();
   return /^[12]\s*[ºª°]?\s*[_\- ]?\s*(FRIO|FRÍO|CALOR)/.test(g);
 }

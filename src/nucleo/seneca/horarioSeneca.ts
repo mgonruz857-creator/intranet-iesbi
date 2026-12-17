@@ -185,11 +185,8 @@ export function buscarPorNombreCortado(cortado: string, completos: string[]): nu
  * (decisión de Miguel Ángel, 01/12/2026). No tienen alumnado en convivencia, así que tampoco
  * aparecen en partes, puntos, expedientes, analítica ni salidas.
  */
-export const GRUPOS_SOLO_HORARIO: { codigo: string; etiqueta: string; descripcion: string }[] = [
-  { codigo: 'AVANZA21', etiqueta: 'Avanza21', descripcion: 'Programa Avanza21' },
-  { codigo: 'AUTISMO', etiqueta: 'Aula de autismo', descripcion: 'Aula específica de autismo (TEA)' },
-  { codigo: 'PTVAL', etiqueta: 'PTVAL', descripcion: 'Programa de Tránsito a la Vida Adulta y Laboral' },
-];
+export { GRUPOS_SOLO_HORARIO } from '../grupos.ts';
+import { grupoPorTexto } from '../grupos.ts';
 
 // ───────── Grupos propios de los horarios (desdobles…) ─────────
 
@@ -299,6 +296,9 @@ export function buscarDocente(nombreSeneca: string, profesorado: { email: string
 
 /** "1ºESO A" → "1ESO_A", "2º BACH-B" → "2BACH_B", "1ºFPB PCP" → "1_INF", "PTVAL" → "PTVAL". Lo demás (ciclos, desdobles) se elige a mano. */
 export function grupoAutomatico(texto: string, existentes: string[]): string {
+  // Grupo del Panel con ese nombre u otra forma de escribirlo («Nombres en Séneca» en Panel → Grupos)
+  const delPanel = grupoPorTexto(texto);
+  if (delPanel && existentes.includes(delPanel.codigo)) return delPanel.codigo;
   const t = normalizarNombre(texto).replace(/º|ª|°/g, '');
   let codigo = '';
   const m = /^(\d)\s*(ESO|BACH|BTO|BACHILLERATO)\s*-?\s*([A-Z])\b/.exec(t);

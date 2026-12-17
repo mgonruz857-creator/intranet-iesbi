@@ -43,7 +43,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.11.0';
+var VERSION = '1.12.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var DURACION_SESION_SEG = 21600;    // 6 horas (máximo de CacheService), se renueva con el uso
@@ -286,7 +286,8 @@ function convertirCentral_(r) {
     trimestres.push({ nombre: String(t.nombre || ''), desde: String(t.desde), filas: filas });
   });
   trimestres.sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; });
-  return { profesorado: profesorado, horario: horario, trimestres: trimestres };
+  // Grupos del Panel (17/12/2026): qué grupos son conflictivos. null = la regla de siempre (GRUPOS_CONFLICTIVOS y la FP)
+  return { profesorado: profesorado, horario: horario, trimestres: trimestres, grupos: r.grupos || null };
 }
 
 /** Trimestre del cuadrante de Dirección que vale en esa fecha: el último que ha empezado (o el primero). */
@@ -614,12 +615,13 @@ function recuento_(u, ahora) {
   Object.keys(horario).forEach(function (e) {
     if (cuenta[e]) cuenta[e].horasGuardia = horario[e].filter(function (t) { return t[3] === 'GUARDIA'; }).length;
   });
+  var gruposPanel = central_().grupos || null;
   filas_(HOJA_GUARDIAS).forEach(function (g) {
     var c = cuenta[g[G.asignada]];
     if (!c || g[G.fecha] < inicio) return;
     if (g[G.estado] === 'HECHA') c.hechas++;
     else if (g[G.estado] === 'PENDIENTE') c.pendientes++;
-    if (g[G.estado] !== 'ANULADA' && esConflictivo_(g[G.grupo])) c.conflictivas++;
+    if (g[G.estado] !== 'ANULADA' && esConflictivo_(g[G.grupo], gruposPanel)) c.conflictivas++;
   });
   var lista = Object.keys(cuenta).map(function (e) { return cuenta[e]; }).filter(function (c) { return c.horasGuardia || c.hechas || c.pendientes; });
   lista.sort(function (a, b) { return b.hechas - a.hechas || a.nombre.localeCompare(b.nombre, 'es'); });
@@ -644,9 +646,12 @@ function deGuardia_(email, dia, desde, hasta, fecha) {
 }
 
 /** Grupo conflictivo: todo FP y FP Básica (códigos 1_FRIO, 2_INF, 1FPB, CFGM…) y los de GRUPOS_CONFLICTIVOS. */
-function esConflictivo_(grupo) {
+function esConflictivo_(grupo, gruposPanel) {
   // Los grupos propios de los horarios (desdobles, «G:1ºA_D ESO») nunca son conflictivos (Miguel Ángel, 04/12/2026)
   if (String(grupo || '').indexOf('G:') === 0) return false;
+  // Si los grupos se han guardado en Panel → Grupos, manda la casilla «Conflictivo» de cada grupo
+  // (gruposPanel = central_().grupos; null si nunca se han guardado)
+  if (gruposPanel) return !!(gruposPanel[grupo] && gruposPanel[grupo].conflictivo);
   var g = String(grupo || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); // "3º ESO-A", "3ESO_A" → "3ESOA"
   if (!g) return false;
   if (/ESO|BACH|BTO/.test(g)) {
@@ -677,6 +682,7 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
   var activas = {};
   ausencias.forEach(function (a) { if (a[A.estado] === 'ACTIVA') activas[a[A.id]] = a[A.email]; });
   var ocupados = {}, cuenta = {}, conflictivas = {}, hoy = {};
+  var gruposPanel = central_().grupos || null;
   guardias.forEach(function (g) {
     if (g[G.estado] === 'ANULADA') return;
     if (g[G.asignada] && g[G.fecha] === fecha) hoy[g[G.asignada]] = (hoy[g[G.asignada]] || 0) + 1;
@@ -689,7 +695,7 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
     if (g[G.asignada] && g[G.fecha] >= inicio && diaSemana_(g[G.fecha]) === dia
         && solapa_(desde, hasta, minutos_(g[G.desde]), minutos_(g[G.hasta]))) {
       cuenta[g[G.asignada]] = (cuenta[g[G.asignada]] || 0) + 1;
-      if (esConflictivo_(g[G.grupo])) conflictivas[g[G.asignada]] = (conflictivas[g[G.asignada]] || 0) + 1;
+      if (esConflictivo_(g[G.grupo], gruposPanel)) conflictivas[g[G.asignada]] = (conflictivas[g[G.asignada]] || 0) + 1;
     }
   });
   // Quien tiene una ausencia ese día no hace guardias ese día
@@ -705,7 +711,7 @@ function elegirDocente_(fecha, desde, hasta, guardias, ausencias, ahora, grupo) 
   var cerca = candidatos.filter(function (e) { return total(e) <= minimo + TOLERANCIA_DIA; });
   var menosHoy = Math.min.apply(null, cerca.map(function (e) { return hoy[e] || 0; }));
   candidatos = cerca.filter(function (e) { return (hoy[e] || 0) === menosHoy; });
-  if (esConflictivo_(grupo)) {
+  if (esConflictivo_(grupo, gruposPanel)) {
     candidatos = candidatos.filter(function (e) { return total(e) <= minimo + TOLERANCIA_TOTAL; });
     candidatos.sort(function (a, b) { return conf(a) - conf(b) || total(a) - total(b) || a.localeCompare(b); });
   } else {

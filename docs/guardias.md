@@ -90,3 +90,5 @@ Módulo de la intranet para ausencias del profesorado y cobertura de guardias. D
 - `src/modulos/guardias/`: pantallas Día, Ausencias y Recuento (solo JEFATURA). URL del servidor en
   `config/entorno.ts` (o `VITE_URL_API_GUARDIAS`).
 - Pruebas: `pruebas/guardias.test.mts`. Local: `pruebas/guardias/servidor-local.mjs` (puerto 8789).
+
+- Grupos conflictivos (1.12.0, 17/12/2026): los marca el Panel → Grupos (llegan en `grupos` de `datosCentro`); sin lista del Panel, la regla de siempre (FP, FPB, 3º ESO A, 3º ESO C, 4º ESO A). Los `G:` nunca son conflictivos.

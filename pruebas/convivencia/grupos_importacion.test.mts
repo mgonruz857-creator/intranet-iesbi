@@ -39,5 +39,27 @@ const completo = revisarGruposImportacion(LISTA_GRUPOS_OFICIALES.map((g: any) =>
 ok('sin avisos cuando el archivo trae todos los grupos', !completo.desconocidos.length && !completo.sinAlumnado.length);
 ok('sin avisos de grupos vacíos si no hay ningún alumno reconocido', revisarGruposImportacion([]).sinAlumnado.length === 0);
 
+// Grupos del Panel (Panel → Grupos): un grupo nuevo se reconoce, uno retirado no
+const N = await import('../../src/nucleo/grupos.ts');
+const { esGrupoCicloFP, esGrupoInformatica } = await import('../../src/modulos/convivencia/data/rofCatalog.ts');
+const { esGrupoESO } = await import('../../src/modulos/convivencia/services/carnetPuntos.ts');
+const conPanel = N.GRUPOS_POR_DEFECTO.map((x: any) => (x.codigo === '2BACH_D' ? { ...x, activo: false } : x));
+conPanel.push({ codigo: '1ESO_E', etiqueta: '1º ESO E', etapa: 'ESO', descripcion: '', edificio: 'A', conflictivo: false, activo: true, seneca: ['1ºE ESO'] });
+conPanel.push({ codigo: '1_DAM', etiqueta: '1º DAM', etapa: 'CICLOS', descripcion: '', edificio: 'B', conflictivo: true, activo: true, seneca: ['1º Desarrollo Apps'] });
+N.aplicarGruposCentro(conPanel, false);
+ok('con el grupo dado de alta en el Panel, «1º ESO E» se reconoce', R('1º ESO E') === '1ESO_E');
+ok('también por otro nombre suyo («1ºE ESO»)', R('1ºE ESO') === '1ESO_E');
+ok('un ciclo nuevo se reconoce por su nombre y por otro nombre', R('1º DAM') === '1_DAM' && R('1º desarrollo apps') === '1_DAM');
+ok('un grupo retirado ya no se reconoce', R('2º BACH D') === null);
+ok('la lista de Convivencia lleva los nuevos y no el retirado',
+  LISTA_GRUPOS_OFICIALES.some((g: any) => g.codigo === '1_DAM') && !LISTA_GRUPOS_OFICIALES.some((g: any) => g.codigo === '2BACH_D'));
+ok('el retirado conserva su nombre', N.etiquetaDeGrupo('2BACH_D') === '2º BACH D');
+ok('el ciclo nuevo tiene el régimen de puntos de los ciclos', esGrupoCicloFP('1_DAM') && !esGrupoInformatica('1_DAM'));
+ok('1º ESO E es ESO (recuperación semanal)', esGrupoESO('1ESO_E'));
+const r2 = revisarGruposImportacion([{ nombre: 'A', apellidos: 'B', grupo: '1ESO_E' } as any]);
+ok('el retirado no sale como «grupo sin alumnado»', !r2.sinAlumnado.includes('2BACH_D'));
+N.aplicarGruposCentro(null, false);
+ok('sin lista del Panel, vuelven los de siempre', R('2º BACH D') === '2BACH_D' && R('1º ESO E') === null);
+
 console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo correcto');
 process.exit(fallos ? 1 : 0);

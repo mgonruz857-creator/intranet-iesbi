@@ -270,5 +270,15 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       como «1º ESO E», errata…) ya no se mete al alumno en otro grupo sin avisar (antes caía en 1º ESO A u otro): aviso
       rojo con el texto, cuántos alumnos y ejemplos, y no deja importar hasta corregirlo. Aviso ámbar con los grupos del
       centro que no traen alumnado (quizá ya no existen). Petición de Miguel Ángel. `reconocerGrupoEducativo` y
-      `revisarGruposImportacion` (odsImportService), prueba `grupos_importacion`. Añadir o quitar un grupo sigue
-      siendo un cambio del programa (`LISTA_GRUPOS_OFICIALES`). Solo web.
+      `revisarGruposImportacion` (odsImportService), prueba `grupos_importacion`. Solo web.
+- [x] 17/12: **Panel → Grupos** (objetivo de Miguel Ángel: «que todo se pueda controlar desde el panel de control, sin
+      necesidad de que intervenga Claude»; fase 1). Los grupos del centro ya no son una lista fija del programa: se
+      añaden (etapa, curso, letra), se renombran, se retiran (solo sin alumnado; nunca se borran) y se marca su edificio
+      de Salidas y si es conflictivo en Guardias, además de otros nombres con que llegan en Séneca. Sin lista guardada
+      se usan los de siempre (`GRUPOS_POR_DEFECTO` en `src/nucleo/grupos.ts`). Servidor central: clave
+      `grupos_centro` (en `CLAVES_SERVIDOR`), acción `guardarGrupos` (solo panel, auditoría, error GRUPO_CON_ALUMNOS),
+      `panelLeer` devuelve grupos y alumnado por grupo, `datosParaModulo` manda `grupos` a Salidas 1.6.0 (edificio) y
+      Guardias 1.12.0 (conflictivos). Importar alumnado, lector de Séneca, carnet (ESO), ROF (FPB/ciclos) y etiquetas
+      leen la lista del Panel. Prueba `grupos_centro` (en `test:acceso`). Hace falta pegar Intranet.gs, Salidas.gs y
+      Guardias.gs + nueva versión. Pendiente (propuesto): fase 2 horario del centro y normas de Salidas en el Panel;
+      fase 3 encender/apagar módulos desde el Panel.

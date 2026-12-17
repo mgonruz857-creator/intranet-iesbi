@@ -50,6 +50,7 @@ import {
   ProfesorImportRow 
 } from '../services/odsImportService';
 import { CUENTA_DRIVE, CARPETA_DRIVE_ID, ARCHIVO_DB_DRIVE, PREFIJO_BACKUP, NOMBRE_UNIDAD_DRIVE, ES_ENTORNO_PRUEBAS } from '../config/entorno';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
 interface EtlImportViewProps {
   currentUser: Profesor;
@@ -1249,7 +1250,7 @@ El Amrani Youssef,4º ESO D`;
                             )}
                             {prof.tutor_de_grupo && (
                               <div className="text-[10px] text-slate-500 mt-0.5 font-semibold">
-                                Tutor/a: {LISTA_GRUPOS_OFICIALES.find(g => g.codigo === prof.tutor_de_grupo)?.etiqueta || prof.tutor_de_grupo}
+                                Tutor/a: {etiquetaDeGrupo(prof.tutor_de_grupo)}
                                 {prof.tutoria_asignada_por === 'DOCENTE' && (
                                   <span className="ml-1 text-amber-700" title="El propio docente se ha asignado esta tutoría en su perfil. Revísela y cámbiela si no es correcta.">
                                     (indicada por el docente)

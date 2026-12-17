@@ -1,8 +1,9 @@
 import { AlertTriangle, Info } from 'lucide-react';
 import { LISTA_GRUPOS_OFICIALES } from '../types/convivencia';
 import type { RevisionGruposImportacion } from '../services/odsImportService';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
-const etiqueta = (c: string) => LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === c)?.etiqueta || c;
+const etiqueta = (c: string) => etiquetaDeGrupo(c);
 
 /**
  * Avisos de la importación de alumnado sobre los grupos (17/12/2026, petición de Miguel Ángel):

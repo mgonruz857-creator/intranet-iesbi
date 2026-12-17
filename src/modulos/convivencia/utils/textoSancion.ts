@@ -1,6 +1,7 @@
 /** Textos del parte de sanción (sin dependencias de PDF ni imágenes, para poder probarlos). */
 import { Alumno, ExpedienteSancion, LISTA_GRUPOS_OFICIALES } from '../types/convivencia';
 import { MODALIDADES_SANCION, tramosDeExpediente } from '../data/sancionesArt37';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -12,7 +13,7 @@ export function fechaLarga(iso: string): string {
 }
 
 export function etiquetaGrupo(codigo: string): string {
-  return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta || codigo;
+  return etiquetaDeGrupo(codigo);
 }
 
 /** Texto de la sanción impuesta, tal como aparece en el parte. */

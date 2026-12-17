@@ -35,7 +35,7 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.5.2';
+var VERSION = '1.6.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
 var CUPO_EDIFICIO = 2;              // máximo de alumnos fuera a la vez en cada edificio (A y B)
@@ -95,6 +95,11 @@ var FRANJAS = [
  * El curso es la primera cifra del código (2ESO_A → 2, 1_INF → 1). FP Básica: códigos *_INF o *FPB.
  */
 function edificioDe_(grupo) {
+  // Si los grupos se han guardado en Panel → Grupos, manda el edificio elegido allí (17/12/2026)
+  if (modoCentral_()) {
+    var delPanel = datosCentral_().grupos;
+    if (delPanel && delPanel[grupo]) return delPanel[grupo].edificio === 'A' ? 'A' : 'B';
+  }
   var g = String(grupo || '').toUpperCase();
   var m = /^(\d)/.exec(g);
   if (!m) return 'B';
@@ -875,7 +880,8 @@ function convertirCentral_(r) {
     if (!e || !dia || desde === null || hasta === null || !grupo) return;
     (horario[e] = horario[e] || []).push([dia, desde, hasta, grupo]);
   });
-  return { profesorado: profesorado, alumnado: alumnado, horario: horario };
+  // Grupos del Panel (código → { edificio… }); null = la regla de siempre
+  return { profesorado: profesorado, alumnado: alumnado, horario: horario, grupos: r.grupos || null };
 }
 
 /** Ejecutar desde el editor: comprueba la conexión con el servidor central (y pide el permiso de Google la primera vez). */

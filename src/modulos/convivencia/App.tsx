@@ -85,6 +85,7 @@ import { EVENTO_SESION_CADUCADA } from './services/apiService';
 import { EVENTO_PERFIL_INTRANET } from '../../nucleo/MenuUsuario';
 import { guardarCola, hayCambiosSinSubir, contarCambiosSinSubir } from './services/colaPendiente';
 import { CUENTA_DRIVE } from './config/entorno';
+import { etiquetaDeGrupo } from '../../nucleo/grupos';
 
 export default function App() {
   // Authentication session (null means show LoginView)
@@ -561,7 +562,7 @@ export default function App() {
               <strong>
                 {partesNuevosTutoria.length === 1 ? 'Hay 1 parte nuevo' : `Hay ${partesNuevosTutoria.length} partes nuevos`}
               </strong>{' '}
-              en tu tutoría ({LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === grupoTutoria)?.etiqueta || grupoTutoria}) desde tu última visita.
+              en tu tutoría ({etiquetaDeGrupo(grupoTutoria)}) desde tu última visita.
             </span>
             <button
               type="button"

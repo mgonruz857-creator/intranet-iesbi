@@ -38,60 +38,19 @@ export type GrupoBachillerato =
   | '1BACH_A' | '1BACH_B' | '1BACH_C' | '1BACH_D'
   | '2BACH_A' | '2BACH_B' | '2BACH_C' | '2BACH_D';
 
-export type GrupoEducativo = 
+/**
+ * Código de grupo. Los de siempre van en los tipos de arriba (ayudan al escribir código), pero desde el 17/12/2026
+ * el Panel puede dar de alta grupos nuevos (src/nucleo/grupos.ts), así que vale cualquier texto.
+ */
+export type GrupoEducativo =
   | GrupoCiclo
   | GrupoESO
   | GrupoBachillerato
-  | '1FPB' | '2FPB'; // compatibilidad previa
+  | '1FPB' | '2FPB' // compatibilidad previa
+  | (string & {});
 
-export interface InfoGrupoDetallada {
-  codigo: GrupoEducativo;
-  etiqueta: string;
-  etapa: 'CICLOS' | 'ESO' | 'BACHILLERATO' | 'FPB';
-  descripcion: string;
-}
-
-export const LISTA_GRUPOS_OFICIALES: InfoGrupoDetallada[] = [
-  // Ciclos Formativos
-  { codigo: '1_FRIO', etiqueta: '1º FRÍO', etapa: 'CICLOS', descripcion: '1º Ciclo Formativo Instalaciones Frigoríficas y Climatización' },
-  { codigo: '2_FRIO', etiqueta: '2º FRÍO', etapa: 'CICLOS', descripcion: '2º Ciclo Formativo Instalaciones Frigoríficas y Climatización' },
-  { codigo: '1_INF', etiqueta: '1º INF (FP Básica)', etapa: 'FPB', descripcion: '1º FP Básica Informática (1º INF)' },
-  { codigo: '2_INF', etiqueta: '2º INF (FP Básica)', etapa: 'FPB', descripcion: '2º FP Básica Informática (2º INF)' },
-  { codigo: '1_CALOR', etiqueta: '1º CALOR', etapa: 'CICLOS', descripcion: '1º Ciclo Formativo Instalaciones de Producción de Calor' },
-  { codigo: '2_CALOR', etiqueta: '2º CALOR', etapa: 'CICLOS', descripcion: '2º Ciclo Formativo Instalaciones de Producción de Calor' },
-
-  // Educación Secundaria Obligatoria (ESO)
-  { codigo: '1ESO_A', etiqueta: '1º ESO A', etapa: 'ESO', descripcion: '1º Educación Secundaria Obligatoria A' },
-  { codigo: '1ESO_B', etiqueta: '1º ESO B', etapa: 'ESO', descripcion: '1º Educación Secundaria Obligatoria B' },
-  { codigo: '1ESO_C', etiqueta: '1º ESO C', etapa: 'ESO', descripcion: '1º Educación Secundaria Obligatoria C' },
-  { codigo: '1ESO_D', etiqueta: '1º ESO D', etapa: 'ESO', descripcion: '1º Educación Secundaria Obligatoria D' },
-
-  { codigo: '2ESO_A', etiqueta: '2º ESO A', etapa: 'ESO', descripcion: '2º Educación Secundaria Obligatoria A' },
-  { codigo: '2ESO_B', etiqueta: '2º ESO B', etapa: 'ESO', descripcion: '2º Educación Secundaria Obligatoria B' },
-  { codigo: '2ESO_C', etiqueta: '2º ESO C', etapa: 'ESO', descripcion: '2º Educación Secundaria Obligatoria C' },
-  { codigo: '2ESO_D', etiqueta: '2º ESO D', etapa: 'ESO', descripcion: '2º Educación Secundaria Obligatoria D' },
-
-  { codigo: '3ESO_A', etiqueta: '3º ESO A', etapa: 'ESO', descripcion: '3º Educación Secundaria Obligatoria A' },
-  { codigo: '3ESO_B', etiqueta: '3º ESO B', etapa: 'ESO', descripcion: '3º Educación Secundaria Obligatoria B' },
-  { codigo: '3ESO_C', etiqueta: '3º ESO C', etapa: 'ESO', descripcion: '3º Educación Secundaria Obligatoria C' },
-  { codigo: '3ESO_D', etiqueta: '3º ESO D', etapa: 'ESO', descripcion: '3º Educación Secundaria Obligatoria D' },
-
-  { codigo: '4ESO_A', etiqueta: '4º ESO A', etapa: 'ESO', descripcion: '4º Educación Secundaria Obligatoria A' },
-  { codigo: '4ESO_B', etiqueta: '4º ESO B', etapa: 'ESO', descripcion: '4º Educación Secundaria Obligatoria B' },
-  { codigo: '4ESO_C', etiqueta: '4º ESO C', etapa: 'ESO', descripcion: '4º Educación Secundaria Obligatoria C' },
-  { codigo: '4ESO_D', etiqueta: '4º ESO D', etapa: 'ESO', descripcion: '4º Educación Secundaria Obligatoria D' },
-
-  // Bachillerato
-  { codigo: '1BACH_A', etiqueta: '1º BACH A', etapa: 'BACHILLERATO', descripcion: '1º Bachillerato Grupo A' },
-  { codigo: '1BACH_B', etiqueta: '1º BACH B', etapa: 'BACHILLERATO', descripcion: '1º Bachillerato Grupo B' },
-  { codigo: '1BACH_C', etiqueta: '1º BACH C', etapa: 'BACHILLERATO', descripcion: '1º Bachillerato Grupo C' },
-  { codigo: '1BACH_D', etiqueta: '1º BACH D', etapa: 'BACHILLERATO', descripcion: '1º Bachillerato Grupo D' },
-
-  { codigo: '2BACH_A', etiqueta: '2º BACH A', etapa: 'BACHILLERATO', descripcion: '2º Bachillerato Grupo A' },
-  { codigo: '2BACH_B', etiqueta: '2º BACH B', etapa: 'BACHILLERATO', descripcion: '2º Bachillerato Grupo B' },
-  { codigo: '2BACH_C', etiqueta: '2º BACH C', etapa: 'BACHILLERATO', descripcion: '2º Bachillerato Grupo C' },
-  { codigo: '2BACH_D', etiqueta: '2º BACH D', etapa: 'BACHILLERATO', descripcion: '2º Bachillerato Grupo D' },
-];
+// Grupos del centro: editables en Panel → Grupos (ver src/nucleo/grupos.ts)
+export { LISTA_GRUPOS_OFICIALES, type InfoGrupoDetallada } from '../../../nucleo/grupos';
 
 export type EstadoAlumno = 'ACTIVO' | 'ALERTA_PUNTOS' | 'SALDO_CERO' | 'EXPULSADO_CENTRO' | 'BAJA';
 

@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Alumno, GrupoEducativo, LISTA_GRUPOS_OFICIALES, Profesor, RoleUsuario } from '../types/convivencia';
+import { grupoPorTexto } from '../../../nucleo/grupos';
 
 export interface ParseResultAlumno {
   totalProcessed: number;
@@ -96,6 +97,15 @@ export function parseCsvLine(line: string, explicitDelimiter?: string): string[]
  */
 export function reconocerGrupoEducativo(raw: string): GrupoEducativo | null {
   if (!raw || !String(raw).trim()) return null;
+  // 1) Nombre, código u otra forma de escribirlo de un grupo del Panel (Panel → Grupos)
+  const exacto = grupoPorTexto(raw, true);
+  if (exacto) return exacto.codigo;
+  // 2) Formas habituales («1 ESO A», «1º BTO B»…), solo si ese grupo existe y está en uso
+  const codigo = deducirGrupo(raw);
+  return codigo && LISTA_GRUPOS_OFICIALES.some((g) => g.codigo === codigo) ? codigo : null;
+}
+
+function deducirGrupo(raw: string): GrupoEducativo | null {
 
   const clean = String(raw)
     .toUpperCase()
@@ -111,7 +121,7 @@ export function reconocerGrupoEducativo(raw: string): GrupoEducativo | null {
   };
   const letra = (): string | null => {
     const m = clean.match(/_?([A-Z])$/);
-    return m && ['A', 'B', 'C', 'D'].includes(m[1]) ? m[1] : null;
+    return m ? m[1] : null;
   };
 
   // Ciclos Formativos y FP Básica (sin letra)
@@ -126,7 +136,7 @@ export function reconocerGrupoEducativo(raw: string): GrupoEducativo | null {
 
   // E.S.O.
   const eso = clean.match(/^([1-4])_?(?:ESO)?_?([A-Z])$/);
-  if (eso) return ['A', 'B', 'C', 'D'].includes(eso[2]) ? (`${eso[1]}ESO_${eso[2]}` as GrupoEducativo) : null;
+  if (eso) return `${eso[1]}ESO_${eso[2]}` as GrupoEducativo;
   if (clean.includes('ESO')) {
     const n = nivel(4), l = letra();
     return n && l ? (`${n}ESO_${l}` as GrupoEducativo) : null;
