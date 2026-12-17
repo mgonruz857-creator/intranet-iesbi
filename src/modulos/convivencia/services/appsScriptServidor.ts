@@ -1005,6 +1005,7 @@ function doPost(e) {
       case 'panelLeer': return salida(panelLeer(req));
       case 'guardarPermisos': return salida(guardarPermisos(req));
       case 'guardarGrupos': return salida(guardarGrupos(req));
+      case 'guardarNormasCentro': return salida(guardarNormasCentro(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
       case 'resolverHorarioPendiente': return salida(resolverHorarioPendiente(req));
       case 'guardarCuadranteGuardias': return salida(guardarCuadranteGuardias(req));
@@ -1593,7 +1594,8 @@ function panelLeer(req) {
            sustituciones: db.sustituciones || [], curso: cursoActual(db), cursosArchivados: db.cursos_archivados || [],
            equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {},
            cuadranteGuardias: db.cuadrante_guardias || null,
-           grupos: db.grupos_centro || null, alumnosPorGrupo: alumnosPorGrupo(db) };
+           grupos: db.grupos_centro || null, alumnosPorGrupo: alumnosPorGrupo(db),
+           normas: db.normas_centro || null };
 }
 
 /** Alumnado de alta en cada grupo (para el Panel → Grupos). */
@@ -1669,6 +1671,73 @@ function gruposParaModulos(db) {
     if (x && x.codigo) r[x.codigo] = { etiqueta: x.etiqueta, etapa: x.etapa, edificio: x.edificio, conflictivo: x.conflictivo === true, activo: x.activo !== false };
   });
   return r;
+}
+
+// ------------------------------------------------------------------ Horario del centro y normas de Salidas
+
+// Panel → Horario y normas (17/12/2026): normas_centro = { horas: [6 x { desde, hasta, salidas }], recreo: { desde,
+// hasta }, salidas: { porEdificio, porAula, minutos } }. salidas de cada hora: RECOMENDADA (sin motivo), MOTIVO (con
+// motivo) o NO (solo excepción del profesor). Mientras no se guarden nunca, cada módulo usa las de siempre. La misma
+// comprobación está en src/nucleo/jornada.ts (problemasNormas): si cambia una, cambiar la otra.
+function minutosNorma(t) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(t == null ? '' : t).trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function textoNorma(min) {
+  var h = Math.floor(min / 60), m = min % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+
+/** Normas revisadas, o lanza DATOS con el primer problema. */
+function limpiarNormasCentro(n) {
+  if (!n || !Array.isArray(n.horas) || n.horas.length !== 6) fallo('DATOS', 'Tienen que ser 6 horas.');
+  var anterior = -1;
+  var horas = n.horas.map(function (h, i) {
+    var d = minutosNorma(h && h.desde), a = minutosNorma(h && h.hasta);
+    if (d === null || a === null) fallo('DATOS', (i + 1) + 'ª hora: escriba las horas como 08:30.');
+    if (d >= a) fallo('DATOS', (i + 1) + 'ª hora: el final tiene que ser después del inicio.');
+    if (d < anterior) fallo('DATOS', (i + 1) + 'ª hora: empieza antes de que acabe la anterior.');
+    anterior = a;
+    if (['RECOMENDADA', 'MOTIVO', 'NO'].indexOf(h.salidas) < 0) fallo('DATOS', (i + 1) + 'ª hora: elija qué se permite en Salidas.');
+    return { desde: textoNorma(d), hasta: textoNorma(a), salidas: h.salidas };
+  });
+  var rd = minutosNorma(n.recreo && n.recreo.desde), ra = minutosNorma(n.recreo && n.recreo.hasta);
+  if (rd === null || ra === null || rd >= ra) fallo('DATOS', 'Recreo: horas no válidas.');
+  var antes = horas.filter(function (h) { return minutosNorma(h.hasta) <= rd; }).length;
+  var despues = horas.filter(function (h) { return minutosNorma(h.desde) >= ra; }).length;
+  if (!antes || !despues || antes + despues !== 6) fallo('DATOS', 'Recreo: tiene que quedar entre dos horas de clase, sin pisar ninguna.');
+  var s = n.salidas || {};
+  function entero(v, min, max, texto) {
+    v = Number(v);
+    if (Math.floor(v) !== v || v < min || v > max) fallo('DATOS', 'Salidas: ' + texto + ' entre ' + min + ' y ' + max + '.');
+    return v;
+  }
+  return {
+    horas: horas, recreo: { desde: textoNorma(rd), hasta: textoNorma(ra) },
+    salidas: { porEdificio: entero(s.porEdificio, 1, 20, 'máximo fuera por edificio'), porAula: entero(s.porAula, 1, 20, 'máximo fuera por aula'),
+      minutos: entero(s.minutos, 1, 60, 'minutos para volver') }
+  };
+}
+
+function guardarNormasCentro(req) {
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 20000);
+  try {
+    var db = leerDb(true);
+    var s = sesionPanel(req, db);
+    var limpia = limpiarNormasCentro(req.normas);
+    db.normas_centro = limpia;
+    registrarAuditoria(db, s.email, 'Horario y normas', 'Horario: ' + limpia.horas.map(function (h, i) {
+      return (i + 1) + 'ª ' + h.desde + '-' + h.hasta + ' (' + h.salidas + ')';
+    }).join(', ') + '; recreo ' + limpia.recreo.desde + '-' + limpia.recreo.hasta + '; salidas: ' + limpia.salidas.porEdificio +
+      ' por edificio, ' + limpia.salidas.porAula + ' por aula, ' + limpia.salidas.minutos + ' min');
+    escribirDb(db);
+    return { ok: true, normas: db.normas_centro };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Panel: cambia los permisos de un docente. Siempre debe quedar al menos un administrador del panel. */
@@ -2097,7 +2166,7 @@ function datosParaModulo(db, modulo) {
   // Salidas no necesita las horas de guardia (no son clases con grupo)
   // ni los grupos propios de los horarios (desdobles), que no tienen alumnado en la intranet
   if (modulo === 'salidas') horarios = horarios.filter(function (f) { return f && !/^GUARDIA/.test(String(f[4] || '')) && !esGrupoPropio(f[4]); });
-  var r = { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios, grupos: gruposParaModulos(db) };
+  var r = { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios, grupos: gruposParaModulos(db), normas: db.normas_centro || null };
   // Guardias: el cuadrante de Dirección por trimestre (manda sobre las guardias del horario de Séneca)
   if (modulo === 'guardias') r.cuadranteGuardias = cuadranteParaGuardias(db);
   return r;
@@ -2586,6 +2655,7 @@ function datosParaApp(db, prof) {
   data.curso_actual = cursoActual(db);
   if (!esAdmin(prof)) delete data.cursos_archivados;
   data.grupos_centro = db.grupos_centro || null;   // Panel → Grupos (null = los de siempre)
+  data.normas_centro = db.normas_centro || null;   // Panel → Horario y normas (null = las de siempre)
   // Su horario (con las horas prestadas si es sustituto), para proponer el grupo con el que está en cada momento
   var yo = norm(prof.email);
   data.mi_horario = horariosEfectivos(db).filter(function (f) {
@@ -2630,7 +2700,7 @@ function guardar(req) {
 var CLAVES_SERVIDOR = ['credenciales_profesores', 'credenciales_v1_alternativas', 'reset_credenciales_emails',
   'migracion_v2', 'saldos_antes_v2', 'horarios', 'permisos_intranet', 'horarios_pendientes', 'sustituciones',
   'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes',
-  'asistencia_aula_pac', 'cuadrante_guardias', 'grupos_centro'];
+  'asistencia_aula_pac', 'cuadrante_guardias', 'grupos_centro', 'normas_centro'];
 
 /**
  * Lista de lo que la app dice haber cambiado (entrada.cambios). Si existe, de lo demás se conserva

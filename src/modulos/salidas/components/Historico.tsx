@@ -3,6 +3,7 @@ import { ExternalLink, RefreshCw } from 'lucide-react';
 import { llamarApi } from '../services/api';
 import { etiquetaGrupo, type Salida } from '../tipos';
 import { duracion } from './Aula';
+import { normasCentro } from '../../../nucleo/jornada';
 
 interface Props {
   avisar: (texto: string, error?: boolean) => void;
@@ -14,9 +15,10 @@ const ESTADOS: Record<Salida['estado'], [string, string]> = {
   CANCELLED: ['Anulada', 'bg-slate-100 border-slate-200 text-slate-500'],
   NO_RETURN: ['Sin regreso registrado', 'bg-red-50 border-red-200 text-red-700'],
 };
-const MINUTOS_MAXIMOS = 5;
+
 
 export default function Historico({ avisar }: Props) {
+  const MINUTOS_MAXIMOS = normasCentro().salidas.minutos; // Panel → Horario y normas (5 si nunca se guardaron)
   const [fecha, setFecha] = useState(''); // vacío = hoy según el servidor
   const [grupo, setGrupo] = useState('');
   const [salidas, setSalidas] = useState<Salida[] | null>(null);

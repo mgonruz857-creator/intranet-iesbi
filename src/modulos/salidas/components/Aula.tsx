@@ -54,6 +54,7 @@ export default function Aula({ usuario, avisar }: Props) {
 
   const ahora = Date.now() + desfase.current;
   const { franja, cupo, activas } = estado;
+  const normas = estado.normas || { jornada: 'de 08:30 a 15:00', recreo: '11:30 a 12:00', recomendadas: '3ª y 5ª', restringidas: '1ª y 4ª' };
   const lleno = activas.length >= cupo.global;
   const porEdificio = cupo.edificio
     ? (['A', 'B'] as const).map((ed) => ({ ed, n: activas.filter((s) => (s.edificio || edificioDe(s.grupo)) === ed).length }))
@@ -97,13 +98,16 @@ export default function Aula({ usuario, avisar }: Props) {
           <div>
             <ChipFranja franja={franja} />
             <p className="text-xs text-slate-500 mt-1.5">
-              {franja.bloque === 'RECREO' ? 'De 11:30 a 12:00' :
-                franja.bloque === 'FUERA' ? 'Lunes a viernes, de 08:30 a 15:00' :
+              {franja.bloque === 'RECREO' ? 'De ' + (normas.recreo || '11:30 a 12:00') :
+                franja.bloque === 'FUERA' ? 'Lunes a viernes, ' + (normas.jornada || 'de 08:30 a 15:00') :
                   (franja.bloque === 'BLOCK_1' ? 'Bloque 1' : 'Bloque 2') + ' · de ' + franja.desde + ' a ' + franja.hasta +
                   ' · máximo 1 salida por alumno en el tramo'}
             </p>
             {franja.bloque !== 'FUERA' && (
-              <p className="text-xs text-slate-500 mt-0.5">Horas recomendadas: 3ª y 5ª. A 1ª y 4ª no se sale, salvo excepción del profesor.</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {normas.recomendadas ? 'Horas recomendadas: ' + normas.recomendadas + '. ' : ''}
+                {normas.restringidas ? 'A ' + normas.restringidas + ' no se sale, salvo excepción del profesor.' : ''}
+              </p>
             )}
           </div>
         </div>

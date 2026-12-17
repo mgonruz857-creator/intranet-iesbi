@@ -35,9 +35,10 @@
 
 // ───────────────────────── Configuración ─────────────────────────
 
-var VERSION = '1.6.0';
+var VERSION = '1.7.0';
 var ZONA = 'Europe/Madrid';
 var DOMINIO = '@g.educaand.es';
+// Cupos, minutos y FRANJAS: los de siempre. Si se han guardado en Panel → Horario y normas, mandan esos (normasSalidas_).
 var CUPO_EDIFICIO = 2;              // máximo de alumnos fuera a la vez en cada edificio (A y B)
 var CUPO_GLOBAL = 2 * CUPO_EDIFICIO; // total del centro (dos edificios)
 var CUPO_AULA = 1;
@@ -425,6 +426,7 @@ function sesion_(token) {
 function estado_(usuario, datos, ahora) {
   var hoy = fechaHoy_(ahora);
   var franja = franjaDe_(ahora);
+  var normas = normasSalidas_();
   var dia = filasDelDia_(hoy);
   if (hayCaducadas_(dia, ahora)) {
     conCerrojo_(function () { dia = filasDelDia_(hoy); cerrarCaducadas_(dia, ahora); });
@@ -466,8 +468,9 @@ function estado_(usuario, datos, ahora) {
     usuario: { email: usuario.email, nombre: usuario.nombre, aula: usuario.aula, directivo: usuario.directivo },
     franja: franja,
     reloj_simulado: relojSimulado_() !== null,
-    cupo: { global: CUPO_GLOBAL, edificio: CUPO_EDIFICIO, aula: CUPO_AULA, minutos: MINUTOS_MAXIMOS,
+    cupo: { global: 2 * normas.cupoEdificio, edificio: normas.cupoEdificio, aula: normas.cupoAula, minutos: normas.minutos,
       min_justificacion: MIN_JUSTIFICACION, min_excepcional: MIN_JUSTIFICACION_EXCEPCIONAL },
+    normas: normas.textos,
     grupos: grupos,
     grupo: grupo,
     edificio: grupo ? edificioDe_(grupo) : '',
@@ -479,14 +482,20 @@ function estado_(usuario, datos, ahora) {
 
 function autorizar_(usuario, datos, ahora) {
   var franja = franjaDe_(ahora);
-  if (franja.bloque === 'RECREO') return fallo_('ERROR_RECREO_ACTIVE');
-  if (franja.bloque === 'FUERA') return fallo_('ERROR_FUERA_HORARIO');
+  var normas = normasSalidas_();
+  if (franja.bloque === 'RECREO') return fallo_('ERROR_RECREO_ACTIVE', null, 'Durante el recreo (' + normas.textos.recreo + ') no se conceden salidas.');
+  if (franja.bloque === 'FUERA') return fallo_('ERROR_FUERA_HORARIO', null, 'Fuera de la jornada lectiva (lunes a viernes, ' + normas.textos.jornada + ').');
 
   var justificacion = String(datos.justificacion || '').trim();
   var excepcional = String(datos.justificacion_excepcional || '').trim();
   // 1ª y 4ª hora: solo con la excepción marcada expresamente por el profesor y con motivo
-  if (franja.restringida && datos.excepcion_hora !== true) return fallo_('ERROR_HORA_NO_PERMITIDA');
-  if (!franja.preferente && justificacion.length < MIN_JUSTIFICACION) return fallo_('ERROR_JUSTIFICACION');
+  if (franja.restringida && datos.excepcion_hora !== true) {
+    return fallo_('ERROR_HORA_NO_PERMITIDA', null, 'A ' + franja.nombre + ' no se sale al baño. Solo el profesor puede autorizar una excepción, indicando el motivo.');
+  }
+  if (!franja.preferente && justificacion.length < MIN_JUSTIFICACION) {
+    return fallo_('ERROR_JUSTIFICACION', null, 'Fuera de las horas recomendadas' + (normas.textos.recomendadas ? ' (' + normas.textos.recomendadas + ')' : '') +
+      ' hay que escribir un motivo (mínimo ' + MIN_JUSTIFICACION + ' caracteres).');
+  }
 
   var alumno = alumnado_()[String(datos.alumno || '')];
   if (!alumno || alumno.aula !== String(datos.grupo || '')) return fallo_('ERROR_ALUMNO_NO_ENCONTRADO');
@@ -500,12 +509,13 @@ function autorizar_(usuario, datos, ahora) {
   if (activas.some(function (f) { return f[H.alumno] === alumno.id; })) return fallo_('ERROR_ALUMNO_YA_FUERA');
   var edificio = edificioDe_(alumno.aula);
   var fueraEdificio = activas.filter(function (f) { return edificioDe_(f[H.aula]) === edificio; }).length;
-  if (fueraEdificio >= CUPO_EDIFICIO) {
+  if (fueraEdificio >= normas.cupoEdificio) {
     return fallo_('ERROR_EDIFICIO_LLENO', null, 'Ya hay ' + fueraEdificio + ' alumnos del edificio ' + edificio +
-      ' fuera del aula (máximo ' + CUPO_EDIFICIO + '). Espere a que uno regrese.');
+      ' fuera del aula (máximo ' + normas.cupoEdificio + '). Espere a que uno regrese.');
   }
-  if (activas.filter(function (f) { return f[H.aula] === alumno.aula; }).length >= CUPO_AULA) {
-    return fallo_('ERROR_CLASSROOM_LIMIT_REACHED');
+  if (activas.filter(function (f) { return f[H.aula] === alumno.aula; }).length >= normas.cupoAula) {
+    return fallo_('ERROR_CLASSROOM_LIMIT_REACHED', null, normas.cupoAula === 1 ? MENSAJES.ERROR_CLASSROOM_LIMIT_REACHED :
+      'Ya hay ' + normas.cupoAula + ' alumnos de este grupo fuera del aula. Espere a que regrese uno.');
   }
 
   var previas = filas.filter(function (f) {
@@ -584,8 +594,9 @@ function franjaDe_(fecha) {
   var p = Utilities.formatDate(fecha, ZONA, 'HH:mm').split(':');
   var min = Number(p[0]) * 60 + Number(p[1]);
   if (diaSemana <= 5) {
-    for (var i = 0; i < FRANJAS.length; i++) {
-      var f = FRANJAS[i];
+    var franjas = normasSalidas_().franjas;
+    for (var i = 0; i < franjas.length; i++) {
+      var f = franjas[i];
       if (min >= f.desde && min < f.hasta) {
         return { bloque: f.bloque, preferente: f.preferente, restringida: f.restringida, nombre: f.nombre,
           desde: textoMinutos_(f.desde), hasta: textoMinutos_(f.hasta) };
@@ -596,13 +607,67 @@ function franjaDe_(fecha) {
 }
 
 /**
+ * Franjas, cupos y minutos en uso. Si se han guardado en Panel → Horario y normas (servidor central, 17/12/2026),
+ * salen de ahí: las horas «NO» son restringidas (solo excepción), las «RECOMENDADA» preferentes; las horas antes del
+ * recreo son el bloque 1 y las de después el bloque 2. Si no, las de siempre (FRANJAS y CUPO_*).
+ */
+function normasSalidas_() {
+  var n = null;
+  if (modoCentral_()) {
+    try { n = datosCentral_().normas || null; } catch (e) { n = null; }
+  }
+  var franjas, cupoEdificio = CUPO_EDIFICIO, cupoAula = CUPO_AULA, minutos = MINUTOS_MAXIMOS;
+  if (n && n.horas && n.horas.length === 6 && n.recreo && n.salidas) {
+    var rd = minutosDeTexto_(n.recreo.desde), ra = minutosDeTexto_(n.recreo.hasta);
+    franjas = [];
+    n.horas.forEach(function (h, i) {
+      var d = minutosDeTexto_(h.desde), a = minutosDeTexto_(h.hasta);
+      if (d >= ra && franjas.every(function (f) { return f.bloque !== 'RECREO'; })) {
+        franjas.push({ desde: rd, hasta: ra, bloque: 'RECREO', preferente: false, restringida: false, nombre: 'Recreo' });
+      }
+      franjas.push({ desde: d, hasta: a, bloque: a <= rd ? 'BLOCK_1' : 'BLOCK_2', preferente: h.salidas === 'RECOMENDADA',
+        restringida: h.salidas === 'NO', nombre: (i + 1) + 'ª hora' + (h.salidas === 'RECOMENDADA' ? ' (recomendada)' : '') });
+    });
+    cupoEdificio = Number(n.salidas.porEdificio) || CUPO_EDIFICIO;
+    cupoAula = Number(n.salidas.porAula) || CUPO_AULA;
+    minutos = Number(n.salidas.minutos) || MINUTOS_MAXIMOS;
+  } else {
+    franjas = FRANJAS;
+  }
+  var finBloque = {};
+  franjas.forEach(function (f) { if (f.bloque !== 'RECREO') finBloque[f.bloque] = Math.max(finBloque[f.bloque] || 0, f.hasta); });
+  var recreo = franjas.filter(function (f) { return f.bloque === 'RECREO'; })[0];
+  var clase = franjas.filter(function (f) { return f.bloque !== 'RECREO'; });
+  function numeros(cond) {
+    var r = [];
+    clase.forEach(function (f, i) { if (cond(f)) r.push((i + 1) + 'ª'); });
+    return r.length <= 1 ? r.join('') : r.slice(0, -1).join(', ') + ' y ' + r[r.length - 1];
+  }
+  return {
+    franjas: franjas, finBloque: finBloque, cupoEdificio: cupoEdificio, cupoAula: cupoAula, minutos: minutos,
+    textos: {
+      jornada: 'de ' + textoMinutos_(clase[0].desde) + ' a ' + textoMinutos_(clase[clase.length - 1].hasta),
+      recreo: recreo ? textoMinutos_(recreo.desde) + ' a ' + textoMinutos_(recreo.hasta) : '',
+      recomendadas: numeros(function (f) { return f.preferente; }),
+      restringidas: numeros(function (f) { return f.restringida; })
+    }
+  };
+}
+
+/** "08:30" → 510 */
+function minutosDeTexto_(t) {
+  var p = String(t || '').split(':');
+  return Number(p[0]) * 60 + Number(p[1] || 0);
+}
+
+/**
  * Cierra como NO_RETURN las salidas activas de un bloque que ya ha terminado (nadie marcó el regreso),
  * para que no bloqueen el cupo. Modifica también las filas en memoria.
  */
 function cerrarCaducadas_(dia, ahora) {
   dia.filas.forEach(function (f, i) {
     if (caducada_(f, ahora)) {
-      var fin = FIN_BLOQUE[f[H.bloque]];
+      var fin = normasSalidas_().finBloque[f[H.bloque]];
       var cierre = instanteDelDia_(comoFecha_(f[H.inicio]), fin);
       escribirCierre_(dia.primeraFila + i, cierre, 'NO_RETURN', 'SISTEMA');
       f[H.estado] = 'NO_RETURN';
@@ -612,7 +677,7 @@ function cerrarCaducadas_(dia, ahora) {
 }
 
 function caducada_(f, ahora) {
-  var fin = FIN_BLOQUE[f[H.bloque]];
+  var fin = normasSalidas_().finBloque[f[H.bloque]];
   return f[H.estado] === 'ACTIVE' && fin !== undefined && minutosDe_(ahora) >= fin;
 }
 
@@ -881,7 +946,7 @@ function convertirCentral_(r) {
     (horario[e] = horario[e] || []).push([dia, desde, hasta, grupo]);
   });
   // Grupos del Panel (código → { edificio… }); null = la regla de siempre
-  return { profesorado: profesorado, alumnado: alumnado, horario: horario, grupos: r.grupos || null };
+  return { profesorado: profesorado, alumnado: alumnado, horario: horario, grupos: r.grupos || null, normas: r.normas || null };
 }
 
 /** Ejecutar desde el editor: comprueba la conexión con el servidor central (y pide el permiso de Google la primera vez). */

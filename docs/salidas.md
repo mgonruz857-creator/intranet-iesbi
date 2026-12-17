@@ -81,3 +81,5 @@ en las propiedades del script, sesión de 6 h) y mismos códigos de grupo e iden
   `VITE_URL_API_SALIDAS=http://localhost:8787 npm run dev`.
 
 - Edificio de cada grupo (1.6.0, 17/12/2026): lo dice el Panel → Grupos (llega en `grupos` de `datosCentro`); sin lista del Panel, la regla de siempre.
+
+- Horario y normas (1.7.0, 17/12/2026): franjas, horas recomendadas/restringidas, cupos por edificio y aula y minutos salen de Panel → Horario y normas (`normas` de `datosCentro`, `normasSalidas_`); sin normas guardadas, las de siempre (`FRANJAS`, `CUPO_*`). La comprobación de las normas está repetida en `src/nucleo/jornada.ts` y en el servidor central (`limpiarNormasCentro`).
