@@ -39,11 +39,13 @@ import { StorageService, normalizarNombreComparacion } from '../services/storage
 import { AuthService } from '../services/authService';
 import { GoogleDriveSyncService } from '../services/googleDriveSyncService';
 import ResumenImportacionSeneca from './ResumenImportacionSeneca';
+import AvisoGruposImportacion from './AvisoGruposImportacion';
 import { 
   parsearArchivoODSoExcel, 
   parsearProfesoresODSoExcel,
   separarApellidosYNombre, 
-  normalizarGrupoEducativo, 
+  reconocerGrupoEducativo,
+  revisarGruposImportacion,
   AlumnoImportRow,
   ProfesorImportRow 
 } from '../services/odsImportService';
@@ -104,6 +106,12 @@ export const EtlImportView: React.FC<EtlImportViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [odsLoadedRows, activeImportTab, importStatus]
   );
+  // Grupos del archivo que no son del centro (se detiene la importación) y grupos del centro sin alumnado
+  const revisionGrupos = useMemo(
+    () => (activeImportTab === 'alumnos' && odsLoadedRows && odsLoadedRows.length > 0 ? revisarGruposImportacion(odsLoadedRows) : null),
+    [odsLoadedRows, activeImportTab]
+  );
+  const hayGruposDesconocidos = !!revisionGrupos && revisionGrupos.desconocidos.length > 0;
   const [bajasMarcadas, setBajasMarcadas] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!vistaPreviaSeneca) { setBajasMarcadas(new Set()); return; }
@@ -297,6 +305,7 @@ El Amrani Youssef,4º ESO D`;
   };
 
   const handleRunImport = () => {
+    if (hayGruposDesconocidos) return;
     const n = contarRegistrosAImportar();
     const tipo = activeImportTab === 'alumnos'
       ? (n === 1 ? 'alumno/a' : 'alumnos/as')
@@ -344,12 +353,23 @@ El Amrani Youssef,4º ESO D`;
               const parts = lines[i].split(separator).map(s => s.trim().replace(/^["']|["']$/g, ''));
               if (parts.length >= 2) {
                 const parsed = separarApellidosYNombre(parts[0]);
+                const grupo = reconocerGrupoEducativo(parts[1]);
                 filas.push({
                   nombre: parsed.nombre || 'Sin nombre',
                   apellidos: parsed.apellidos,
-                  grupo: normalizarGrupoEducativo(parts[1])
+                  grupo: grupo || '1ESO_A',
+                  ...(grupo ? {} : { grupoNoReconocido: parts[1] || '(vacío)' }),
                 });
               }
+            }
+
+            const desconocidos = revisarGruposImportacion(filas).desconocidos;
+            if (desconocidos.length) {
+              setImportStatus({
+                success: false,
+                errores: desconocidos.map((d) => `El curso «${d.texto}» (${d.alumnos} ${d.alumnos === 1 ? 'alumno' : 'alumnos'}) no es ningún grupo del centro. Corríjalo o pida que se añada el grupo. No se ha importado nada.`),
+              });
+              return;
             }
 
             const result = StorageService.importarAlumnosDesdeFilas(filas, currentUser.email);
@@ -2585,7 +2605,9 @@ El Amrani Youssef,4º ESO D`;
                         <td className="p-2 text-slate-400">{idx + 1}</td>
                         <td className="p-2 font-bold text-slate-800">{row.apellidos}</td>
                         <td className="p-2 text-slate-700">{row.nombre}</td>
-                        <td className="p-2 text-sky-800 font-bold">{row.grupo}</td>
+                        <td className="p-2 text-sky-800 font-bold">
+                          {row.grupoNoReconocido ? <span className="text-rose-700">No reconocido: «{row.grupoNoReconocido}»</span> : row.grupo}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -2596,7 +2618,8 @@ El Amrani Youssef,4º ESO D`;
                   Mostrando primeros 15 alumnos de {odsLoadedRows.length}...
                 </p>
               )}
-              {vistaPreviaSeneca && !importStatus?.success && (
+              {revisionGrupos && !importStatus?.success && <AvisoGruposImportacion revision={revisionGrupos} />}
+              {vistaPreviaSeneca && !importStatus?.success && !hayGruposDesconocidos && (
                 <ResumenImportacionSeneca vista={vistaPreviaSeneca} marcados={bajasMarcadas} setMarcados={setBajasMarcadas} />
               )}
             </div>
@@ -2690,7 +2713,8 @@ El Amrani Youssef,4º ESO D`;
 
             <button
               onClick={handleRunImport}
-              disabled={(!csvContent.trim() && (!odsLoadedRows || odsLoadedRows.length === 0) && (!odsLoadedProfesores || odsLoadedProfesores.length === 0))}
+              disabled={hayGruposDesconocidos || (!csvContent.trim() && (!odsLoadedRows || odsLoadedRows.length === 0) && (!odsLoadedProfesores || odsLoadedProfesores.length === 0))}
+              title={hayGruposDesconocidos ? 'Hay cursos que no son ningún grupo del centro: corríjalos antes de importar' : undefined}
               className="px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer"
             >
               Ejecutar Transformación & Ingesta (ETL)

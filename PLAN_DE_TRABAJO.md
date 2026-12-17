@@ -266,3 +266,9 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       por meses heredado de la app de convivencia: Sep-Nov / Dic-Mar / Abr-Jun). Ahora usa las fechas de inicio de
       trimestre del cuadrante de guardias (Panel → Horarios) si son del curso de la memoria; si no, Sep-Dic / Ene-Mar /
       Abr-Jun. Los recuadros muestran las fechas reales. `utils/trimestres.ts`, prueba `memoria_trimestres`. Solo web.
+- [x] 17/12: Panel → Alumnado → importar de Séneca: si un curso del archivo no es ningún grupo del centro (grupo nuevo
+      como «1º ESO E», errata…) ya no se mete al alumno en otro grupo sin avisar (antes caía en 1º ESO A u otro): aviso
+      rojo con el texto, cuántos alumnos y ejemplos, y no deja importar hasta corregirlo. Aviso ámbar con los grupos del
+      centro que no traen alumnado (quizá ya no existen). Petición de Miguel Ángel. `reconocerGrupoEducativo` y
+      `revisarGruposImportacion` (odsImportService), prueba `grupos_importacion`. Añadir o quitar un grupo sigue
+      siendo un cambio del programa (`LISTA_GRUPOS_OFICIALES`). Solo web.
