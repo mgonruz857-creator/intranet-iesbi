@@ -7,7 +7,36 @@ import { ShieldCheck, DoorOpen, CalendarClock, Settings2, MonitorCog } from 'luc
 import { ES_ENTORNO_PRUEBAS } from '../config/entorno';
 import { SALIDAS_EN_EL_CENTRO, GUARDIAS_EN_EL_CENTRO } from '../config/modulosCentro';
 
-// Módulos encendidos en el centro: src/config/modulosCentro.ts (lo usan también el servidor y la web)
+// Módulos encendidos: los marca Panel → Módulos (17/12/2026; el servidor manda `modulos` en perfilIntranet y
+// `modulos_centro` con los datos). Mientras no se hayan cambiado nunca en el panel, los de src/config/modulosCentro.ts
+// (en PRUEBAS, todos encendidos). El servidor central aplica lo mismo (estadoModulos en appsScriptServidor.ts).
+export type IdModuloOpcional = 'salidas' | 'guardias';
+export const MODULOS_POR_DEFECTO: Record<IdModuloOpcional, boolean> = {
+  salidas: ES_ENTORNO_PRUEBAS || SALIDAS_EN_EL_CENTRO,
+  guardias: ES_ENTORNO_PRUEBAS || GUARDIAS_EN_EL_CENTRO,
+};
+let encendidos: Record<IdModuloOpcional, boolean> = { ...MODULOS_POR_DEFECTO };
+const CLAVE_MODULOS = 'intranet_modulos_centro';
+
+/** Pone en uso lo que dice el servidor ({ salidas: true, guardias: false }); lo que no venga, por defecto. */
+export function aplicarModulosCentro(x: unknown, recordar = true): void {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  encendidos = {
+    salidas: typeof o.salidas === 'boolean' ? o.salidas : MODULOS_POR_DEFECTO.salidas,
+    guardias: typeof o.guardias === 'boolean' ? o.guardias : MODULOS_POR_DEFECTO.guardias,
+  };
+  if (recordar) {
+    try { if (x) localStorage.setItem(CLAVE_MODULOS, JSON.stringify(encendidos)); else localStorage.removeItem(CLAVE_MODULOS); } catch { /* nada */ }
+  }
+}
+
+export const moduloEncendido = (id: IdModuloOpcional) => encendidos[id];
+
+(() => {
+  let g: unknown = null;
+  try { g = JSON.parse(localStorage.getItem(CLAVE_MODULOS) || 'null'); } catch { /* nada */ }
+  aplicarModulosCentro(g, false);
+})();
 
 export type IdModulo = 'convivencia' | 'salidas' | 'guardias' | 'panel';
 
@@ -34,14 +63,14 @@ export const MODULOS: Modulo[] = [
     nombre: 'Salidas al baño',
     descripcion: 'Autorizar y registrar las salidas del alumnado durante las clases.',
     icono: DoorOpen,
-    disponible: ES_ENTORNO_PRUEBAS || SALIDAS_EN_EL_CENTRO,
+    get disponible() { return moduloEncendido('salidas'); },
   },
   {
     id: 'guardias',
     nombre: 'Guardias',
     descripcion: 'Ausencias del profesorado y cobertura de guardias.',
     icono: CalendarClock,
-    disponible: ES_ENTORNO_PRUEBAS || GUARDIAS_EN_EL_CENTRO,
+    get disponible() { return moduloEncendido('guardias'); },
   },
   {
     id: 'panel',
