@@ -10,6 +10,7 @@ import { TRAMITES_SANCION, MODALIDADES_SANCION, textoConductaArt37, tramosDeExpe
 import { fechaLarga } from '../utils/parteSancionPdf';
 import { historicoSancionesPorAlumno, historicoDe } from '../services/carnetPuntos';
 import { CATALOGO_CONDUCTAS_V0, MATRIZ_ROF_CATALOG } from '../data/rofCatalog';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
 interface TutoriaViewProps {
   currentUser: Profesor;
@@ -55,7 +56,7 @@ function fechaLegible(f: string): string {
 
 export const TutoriaView: React.FC<TutoriaViewProps> = ({ currentUser, alumnos, sanciones, expedientes = [], compensaciones = [], nuevosIds, onPrintParte }) => {
   const grupo = currentUser.tutor_de_grupo || '';
-  const etiquetaGrupo = LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === grupo)?.etiqueta || grupo;
+  const etiquetaGrupo = etiquetaDeGrupo(grupo);
   const [alumnoFiltro, setAlumnoFiltro] = useState<string>('');
   const [abierto, setAbierto] = useState<string | null>(null);
 

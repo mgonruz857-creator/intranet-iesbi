@@ -49,6 +49,7 @@ import {
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { EstadoEnvioParte } from './EstadoEnvioParte';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
 interface FastParteModalProps {
   alumnos: Alumno[];
@@ -1194,5 +1195,5 @@ export const FastParteModal: React.FC<FastParteModalProps> = ({
 };
 
 function etiquetaGrupo(codigo: string): string {
-  return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta || codigo;
+  return etiquetaDeGrupo(codigo);
 }

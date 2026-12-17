@@ -1,4 +1,4 @@
-import { GRUPOS_SOLO_HORARIO } from '../../nucleo/seneca/horarioSeneca';
+import { etiquetaDeGrupo, grupoCentro } from '../../nucleo/grupos';
 export interface Usuario {
   email: string;
   nombre: string;
@@ -65,24 +65,23 @@ export interface Estado {
   activas: Salida[];
 }
 
-/** "1ESO_A" → "1º ESO A", "2_FRIO" → "2º FRIO" (mismos códigos que convivencia). */
+/** "1ESO_A" → "1º ESO A", "2_FRIO" → "2º FRÍO": el nombre del grupo en Panel → Grupos. */
 export function etiquetaGrupo(g: string): string {
-  const especial = GRUPOS_SOLO_HORARIO.find((x) => x.codigo === g);
-  if (especial) return especial.etiqueta;
-  let m = /^(\d)(ESO|BACH)_([A-Z])$/.exec(g);
-  if (m) return m[1] + 'º ' + m[2] + ' ' + m[3];
-  m = /^(\d)_(.+)$/.exec(g);
-  if (m) return m[1] + 'º ' + m[2];
-  return g;
+  return etiquetaDeGrupo(g);
 }
 
-/** Edificio de un grupo: A = cursos pares (2º, 4º…) y 1º de FP Básica; B = el resto (igual que el servidor). */
+/**
+ * Edificio de un grupo (Panel → Grupos). El servidor ya lo manda en cada salida y en el grupo elegido; esto es por si
+ * falta: lo que dice el Panel o, si el grupo no está, la regla de siempre (A = cursos pares de ESO y Bachillerato y
+ * 1º de FP Básica; B = el resto).
+ */
 export function edificioDe(grupo: string): 'A' | 'B' {
+  const delPanel = grupoCentro(grupo);
+  if (delPanel) return delPanel.edificio;
   const g = (grupo || '').toUpperCase();
   const m = /^(\d)/.exec(g);
   if (!m) return 'B';
   const curso = Number(m[1]);
   if (/ESO|BACH/.test(g)) return curso % 2 === 0 ? 'A' : 'B';
-  // Ciclos y FP Básica: solo 1º de FP Básica está en el A (2º de FP Básica y los ciclos, en el B)
   return curso === 1 && /(_INF$|FPB)/.test(g) ? 'A' : 'B';
 }

@@ -4,6 +4,7 @@ import { Alumno, Profesor, Sancion, LISTA_GRUPOS_OFICIALES } from '../types/conv
 import { StorageService } from '../services/storageService';
 import { AuthService } from '../services/authService';
 import { GoogleDriveSyncService } from '../services/googleDriveSyncService';
+import { etiquetaDeGrupo } from '../../../nucleo/grupos';
 
 /**
  * Informe para Jefatura/Convivencia tras pasar a la versión nueva de la app:
@@ -22,7 +23,7 @@ interface Props {
 
 const CLAVE_OCULTO = 'sigc_bi_informe_v2_oculto';
 
-const etiquetaGrupo = (g: string) => LISTA_GRUPOS_OFICIALES.find((x) => x.codigo === g)?.etiqueta || g;
+const etiquetaGrupo = (g: string) => etiquetaDeGrupo(g);
 
 function leerOculto(): string {
   try {

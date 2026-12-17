@@ -22,6 +22,7 @@
  */
 
 import { Sancion, Compensacion, MovimientoPuntos, ExpedienteSancion } from '../types/convivencia';
+import { etapaDeGrupo } from '../../../nucleo/grupos';
 
 export const SALDO_INICIAL = 10;
 export const SALDO_MAXIMO = 10;
@@ -34,6 +35,8 @@ export const FECHA_FIN_RECUPERACION_NO_ESO = '2026-11-12';
 
 /** Grupos de ESO (1ESO_A … 4ESO_D, o escritos como «1º ESO A»). */
 export function esGrupoESO(grupo?: string): boolean {
+  const etapa = etapaDeGrupo(grupo);   // grupos del Panel (también los nuevos, como 1º ESO E)
+  if (etapa) return etapa === 'ESO';
   return /^\s*[1-4]\s*[ºª°]?\s*[-_ ]?\s*ESO/i.test(grupo || '');
 }
 

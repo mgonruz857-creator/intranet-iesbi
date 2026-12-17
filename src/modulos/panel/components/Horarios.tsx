@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FileUp, Save, UserPlus, X } from 'lucide-react';
-import { llamarApi, GRUPOS, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from '../api';
+import { llamarApi, gruposHorario, etiquetaGrupo, nombreCompleto, nombreDeSeneca, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from '../api';
 import Sustituciones from './Sustituciones';
 import VerHorario from './VerHorario';
 import CompararGuardias, { type PersonaGuardias } from './CompararGuardias';
@@ -33,7 +33,7 @@ export default function Horarios({ profesores, horarios, pendientes, sustitucion
   const sinHorario = docentes.filter((d) => !conHorario.has(d.email));
   return (
     <div className="space-y-4">
-      <ImportarHorario docentes={docentes} grupos={GRUPOS} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios} avisar={avisar} alGuardar={alGuardar} />
+      <ImportarHorario docentes={docentes} grupos={gruposHorario()} equivalencias={equivalencias} correspondencias={correspondencias} horarios={horarios} avisar={avisar} alGuardar={alGuardar} />
       <CuadranteDireccion docentes={activos.map((p) => ({ email: p.email.toLowerCase(), nombre: p.nombre, apellidos: p.apellidos }))} horarios={horarios}
         correspondencias={correspondencias} guardado={cuadrante} avisar={avisar} alGuardar={alGuardar} />
       {pendientes.length > 0 && (

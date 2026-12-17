@@ -1004,6 +1004,7 @@ function doPost(e) {
       case 'guardarMiPerfil': return salida(guardarMiPerfil(req));
       case 'panelLeer': return salida(panelLeer(req));
       case 'guardarPermisos': return salida(guardarPermisos(req));
+      case 'guardarGrupos': return salida(guardarGrupos(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
       case 'resolverHorarioPendiente': return salida(resolverHorarioPendiente(req));
       case 'guardarCuadranteGuardias': return salida(guardarCuadranteGuardias(req));
@@ -1591,7 +1592,83 @@ function panelLeer(req) {
   return { ok: true, profesores: profesores, horarios: db.horarios || [], pendientes: db.horarios_pendientes || [],
            sustituciones: db.sustituciones || [], curso: cursoActual(db), cursosArchivados: db.cursos_archivados || [],
            equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {},
-           cuadranteGuardias: db.cuadrante_guardias || null };
+           cuadranteGuardias: db.cuadrante_guardias || null,
+           grupos: db.grupos_centro || null, alumnosPorGrupo: alumnosPorGrupo(db) };
+}
+
+/** Alumnado de alta en cada grupo (para el Panel → Grupos). */
+function alumnosPorGrupo(db) {
+  var n = {};
+  (db.alumnos || []).forEach(function (a) {
+    if (a && a.grupo && a.estado !== 'BAJA') n[a.grupo] = (n[a.grupo] || 0) + 1;
+  });
+  return n;
+}
+
+// ------------------------------------------------------------------ Grupos del centro (Panel → Grupos)
+
+// Los grupos del centro se guardan en grupos_centro (17/12/2026). Mientras no se guarden nunca, la app usa los de
+// siempre (src/nucleo/grupos.ts). Cada grupo: codigo (no cambia nunca), etiqueta, etapa, descripcion, edificio de
+// Salidas (A/B), conflictivo en Guardias, activo (false = retirado, conserva el historial) y otros nombres (Séneca).
+var ETAPAS_GRUPO = ['ESO', 'BACHILLERATO', 'FPB', 'CICLOS', 'SOLO_HORARIO'];
+
+function guardarGrupos(req) {
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 20000);
+  try {
+    var db = leerDb(true);
+    var s = sesionPanel(req, db);
+    var lista = req.grupos;
+    if (!Array.isArray(lista) || !lista.length || lista.length > 200) fallo('DATOS', 'La lista de grupos no es válida.');
+    var vistos = {}, limpia = [];
+    lista.forEach(function (x) {
+      var codigo = String((x && x.codigo) || '').trim();
+      if (!/^[A-Z0-9_]{1,20}$/.test(codigo)) fallo('DATOS', 'Código de grupo no válido: ' + codigo);
+      if (vistos[codigo]) fallo('DATOS', 'Grupo repetido: ' + codigo);
+      vistos[codigo] = true;
+      if (ETAPAS_GRUPO.indexOf(x.etapa) < 0) fallo('DATOS', 'Etapa no válida en ' + codigo);
+      var etiqueta = String(x.etiqueta || '').trim().slice(0, 40);
+      if (!etiqueta) fallo('DATOS', 'Falta el nombre del grupo ' + codigo);
+      limpia.push({
+        codigo: codigo, etiqueta: etiqueta, etapa: x.etapa, descripcion: String(x.descripcion || '').trim().slice(0, 120),
+        edificio: x.edificio === 'A' ? 'A' : 'B', conflictivo: x.conflictivo === true, activo: x.activo !== false,
+        seneca: (Array.isArray(x.seneca) ? x.seneca : []).map(function (t) { return String(t).trim().slice(0, 40); })
+          .filter(function (t) { return t; }).slice(0, 10)
+      });
+    });
+    // Ningún grupo guardado desaparece (lo llevan alumnos, partes y horarios): se retira
+    (db.grupos_centro || []).forEach(function (x) {
+      if (x && x.codigo && !vistos[x.codigo]) fallo('DATOS', 'No se puede borrar el grupo ' + x.etiqueta + ': retírelo.');
+    });
+    // No se retira un grupo con alumnado de alta
+    var enUso = alumnosPorGrupo(db);
+    limpia.forEach(function (x) {
+      if (!x.activo && enUso[x.codigo]) {
+        fallo('GRUPO_CON_ALUMNOS', x.etiqueta + ' tiene ' + enUso[x.codigo] + ' alumnos de alta: cámbielos de grupo o déles de baja antes de retirarlo.');
+      }
+    });
+    var antes = {};
+    (db.grupos_centro || []).forEach(function (x) { if (x && x.codigo) antes[x.codigo] = JSON.stringify(x); });
+    var cambiados = limpia.filter(function (x) { return antes[x.codigo] !== JSON.stringify(x); })
+      .map(function (x) { return x.codigo + (x.activo ? '' : ' (retirado)'); });
+    db.grupos_centro = limpia;
+    registrarAuditoria(db, s.email, 'Grupos del centro', 'Guardados ' + limpia.length + ' grupos' +
+      (cambiados.length && cambiados.length < limpia.length ? '. Cambios: ' + cambiados.join(', ') : ''));
+    escribirDb(db);
+    return { ok: true, grupos: db.grupos_centro, alumnosPorGrupo: enUso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Lo que necesitan Salidas y Guardias de cada grupo, o null si nunca se han guardado (usan sus reglas de siempre). */
+function gruposParaModulos(db) {
+  if (!Array.isArray(db.grupos_centro) || !db.grupos_centro.length) return null;
+  var r = {};
+  db.grupos_centro.forEach(function (x) {
+    if (x && x.codigo) r[x.codigo] = { etiqueta: x.etiqueta, etapa: x.etapa, edificio: x.edificio, conflictivo: x.conflictivo === true, activo: x.activo !== false };
+  });
+  return r;
 }
 
 /** Panel: cambia los permisos de un docente. Siempre debe quedar al menos un administrador del panel. */
@@ -2020,7 +2097,7 @@ function datosParaModulo(db, modulo) {
   // Salidas no necesita las horas de guardia (no son clases con grupo)
   // ni los grupos propios de los horarios (desdobles), que no tienen alumnado en la intranet
   if (modulo === 'salidas') horarios = horarios.filter(function (f) { return f && !/^GUARDIA/.test(String(f[4] || '')) && !esGrupoPropio(f[4]); });
-  var r = { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios };
+  var r = { ok: true, profesores: profesores, alumnos: alumnos, horarios: horarios, grupos: gruposParaModulos(db) };
   // Guardias: el cuadrante de Dirección por trimestre (manda sobre las guardias del horario de Séneca)
   if (modulo === 'guardias') r.cuadranteGuardias = cuadranteParaGuardias(db);
   return r;
@@ -2508,6 +2585,7 @@ function datosParaApp(db, prof) {
   var data = esAdmin(prof) ? sinCredenciales(db) : vistaDocente(db, prof);
   data.curso_actual = cursoActual(db);
   if (!esAdmin(prof)) delete data.cursos_archivados;
+  data.grupos_centro = db.grupos_centro || null;   // Panel → Grupos (null = los de siempre)
   // Su horario (con las horas prestadas si es sustituto), para proponer el grupo con el que está en cada momento
   var yo = norm(prof.email);
   data.mi_horario = horariosEfectivos(db).filter(function (f) {
@@ -2552,7 +2630,7 @@ function guardar(req) {
 var CLAVES_SERVIDOR = ['credenciales_profesores', 'credenciales_v1_alternativas', 'reset_credenciales_emails',
   'migracion_v2', 'saldos_antes_v2', 'horarios', 'permisos_intranet', 'horarios_pendientes', 'sustituciones',
   'curso_actual', 'cursos_archivados', 'fecha_cambio_curso', 'mi_horario', 'equivalencias_grupos', 'correspondencia_docentes',
-  'asistencia_aula_pac', 'cuadrante_guardias'];
+  'asistencia_aula_pac', 'cuadrante_guardias', 'grupos_centro'];
 
 /**
  * Lista de lo que la app dice haber cambiado (entrada.cambios). Si existe, de lo demás se conserva

@@ -35,8 +35,8 @@ export default function DialogoSalida({ alumno, estado, cerrar, hecho, fallo }: 
   if (franja.bloque === 'RECREO') bloqueo = 'Durante el recreo no se conceden salidas.';
   else if (franja.bloque === 'FUERA') bloqueo = 'Fuera de la jornada lectiva no se conceden salidas.';
   else if (activas.some((s) => s.alumno === alumno.id)) bloqueo = 'Este alumno ya está fuera del aula.';
-  else if (cupo.edificio && activas.filter((s) => edificioDe(s.grupo) === edificioDe(estado.grupo)).length >= cupo.edificio) {
-    bloqueo = 'Ya hay ' + cupo.edificio + ' alumnos del edificio ' + edificioDe(estado.grupo) + ' fuera del aula. Espere a que uno regrese.';
+  else if (cupo.edificio && activas.filter((s) => (s.edificio || edificioDe(s.grupo)) === (estado.edificio || edificioDe(estado.grupo))).length >= cupo.edificio) {
+    bloqueo = 'Ya hay ' + cupo.edificio + ' alumnos del edificio ' + (estado.edificio || edificioDe(estado.grupo)) + ' fuera del aula. Espere a que uno regrese.';
   }
   else if (activas.length >= cupo.global) bloqueo = 'Cupo máximo alcanzado (' + cupo.global + '/' + cupo.global + '). Espere a que un alumno regrese.';
   else if (activas.filter((s) => s.grupo === estado.grupo).length >= cupo.aula) bloqueo = 'Ya hay un alumno de este grupo fuera del aula. Espere a que regrese.';

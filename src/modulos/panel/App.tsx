@@ -1,15 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarClock, CalendarRange, DatabaseBackup, GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarRange, DatabaseBackup, GraduationCap, Layers, ShieldCheck, Users } from 'lucide-react';
 import { llamarApi, conHorarioEfectivo, type DocentePanel, type FilaHorario, type HorarioPendiente, type Sustitucion } from './api';
 import Profesorado from './components/Profesorado';
 import Horarios from './components/Horarios';
 import type { CuadranteGuardado } from './components/CuadranteDireccion';
 import CursoEscolar, { type CursoArchivado } from './components/CursoEscolar';
+import Grupos from './components/Grupos';
+import { aplicarGruposCentro, type GrupoCentro } from '../../nucleo/grupos';
 
 // Gestión de profesorado, alumnado y copias: usa las pantallas de convivencia (se cargan al abrirla)
 const GestionDatos = lazy(() => import('./components/GestionDatos'));
 
-type Pestana = 'profesorado' | 'permisos' | 'horarios' | 'alumnado' | 'copias' | 'curso';
+type Pestana = 'profesorado' | 'permisos' | 'horarios' | 'grupos' | 'alumnado' | 'copias' | 'curso';
 
 export interface AvisoPanel { texto: string; error: boolean; id: number }
 
@@ -24,6 +26,9 @@ export default function App() {
   const [cuadrante, setCuadrante] = useState<CuadranteGuardado | null>(null);
   const [curso, setCurso] = useState('');
   const [archivados, setArchivados] = useState<CursoArchivado[]>([]);
+  const [grupos, setGrupos] = useState<GrupoCentro[] | null>(null);
+  const [alumnosPorGrupo, setAlumnosPorGrupo] = useState<Record<string, number>>({});
+  const [versionGrupos, setVersionGrupos] = useState(0);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState<AvisoPanel | null>(null);
 
@@ -48,6 +53,11 @@ export default function App() {
     setCuadrante((r.cuadranteGuardias || null) as CuadranteGuardado | null);
     setCurso(String(r.curso || ''));
     setArchivados((r.cursosArchivados || []) as CursoArchivado[]);
+    // Grupos del centro: se ponen en uso para todo el panel (horarios, alumnado…)
+    aplicarGruposCentro(r.grupos ?? null);
+    setGrupos((r.grupos || null) as GrupoCentro[] | null);
+    setAlumnosPorGrupo((r.alumnosPorGrupo || {}) as Record<string, number>);
+    setVersionGrupos((v) => v + 1);
   }, []);
 
   useEffect(() => { cargar(); }, [cargar]);
@@ -73,6 +83,7 @@ export default function App() {
             {boton('profesorado', 'Profesorado', Users)}
             {boton('permisos', 'Permisos', ShieldCheck)}
             {boton('horarios', 'Horarios', CalendarClock)}
+            {boton('grupos', 'Grupos', Layers)}
             {boton('alumnado', 'Alumnado', GraduationCap)}
             {boton('copias', 'Copias de seguridad', DatabaseBackup)}
             {boton('curso', 'Curso escolar', CalendarRange)}
@@ -110,6 +121,8 @@ export default function App() {
           <div className="p-10 text-center text-slate-500">Cargando…</div>
         ) : pestana === 'curso' ? (
           <CursoEscolar curso={curso} archivados={archivados} profesores={profesores} sustituciones={sustituciones} avisar={avisar} alCambiar={cargar} irAAlumnado={() => setPestana('alumnado')} />
+        ) : pestana === 'grupos' ? (
+          <Grupos key={versionGrupos} guardados={grupos} alumnosPorGrupo={alumnosPorGrupo} avisar={avisar} alGuardar={cargar} />
         ) : pestana === 'permisos' ? (
           <Profesorado profesores={profesores} horarios={horarios} avisar={avisar} alCambiar={setProfesores} />
         ) : (

@@ -79,3 +79,5 @@ en las propiedades del script, sesión de 6 h) y mismos códigos de grupo e iden
 - `npm run build`: tipos y compilación.
 - Probar la app sin Google: `SIM_DESDE="2026-10-23 09:40" node pruebas/salidas/servidor-local.mjs` y
   `VITE_URL_API_SALIDAS=http://localhost:8787 npm run dev`.
+
+- Edificio de cada grupo (1.6.0, 17/12/2026): lo dice el Panel → Grupos (llega en `grupos` de `datosCentro`); sin lista del Panel, la regla de siempre.

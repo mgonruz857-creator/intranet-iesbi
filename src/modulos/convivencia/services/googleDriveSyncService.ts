@@ -10,6 +10,7 @@ import { URL_API_DRIVE, CARPETA_DRIVE_ID } from '../config/entorno';
 import { llamarApi } from './apiService';
 import { guardarCola, restaurarCola } from './colaPendiente';
 import { tomarDatosIniciales } from './datosIniciales';
+import { aplicarGruposCentro } from '../../../nucleo/grupos';
 
 export const EVENTO_ESTADO_GUARDADO = 'sigc-estado-guardado';
 
@@ -217,6 +218,8 @@ export class GoogleDriveSyncService {
         StorageService.setIniciosTrimestre(Array.isArray(trim) ? trim.map((t) => String(t?.desde || '')).filter(Boolean) : []);
       }
       if (Array.isArray(remoteData.mi_horario)) StorageService.setMiHorario(AuthService.getCurrentUser()?.email || '', remoteData.mi_horario);
+      // Grupos del centro (Panel → Grupos); null = los de siempre
+      if ('grupos_centro' in remoteData) aplicarGruposCentro(remoteData.grupos_centro);
 
       let localHasPendingData = false;
 

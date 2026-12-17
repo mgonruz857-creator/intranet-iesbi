@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
-import { Alumno, GrupoEducativo, Profesor, RoleUsuario } from '../types/convivencia';
+import { Alumno, GrupoEducativo, LISTA_GRUPOS_OFICIALES, Profesor, RoleUsuario } from '../types/convivencia';
+import { grupoPorTexto } from '../../../nucleo/grupos';
 
 export interface ParseResultAlumno {
   totalProcessed: number;
@@ -12,6 +13,8 @@ export interface AlumnoImportRow {
   nombre: string;
   apellidos: string;
   grupo: GrupoEducativo;
+  /** Texto del curso tal como viene en el archivo cuando no es ningún grupo del centro (la importación se detiene). */
+  grupoNoReconocido?: string;
   nie?: string;
   telefono_tutor?: string;
   nombre_tutor?: string;
@@ -84,84 +87,104 @@ export function parseCsvLine(line: string, explicitDelimiter?: string): string[]
 }
 
 /**
- * Normaliza cualquier formato de nombre de curso/grupo introducido en el ODS/CSV
- * a los códigos oficiales del IES Blas Infante.
+ * Reconoce el grupo del IES Blas Infante a partir del texto del curso (Séneca, ODS, CSV).
  * Soporta:
- * - Ciclos: 1º FRIO, 1 FRIO, 2º FRIO, 1º INF, 1 INF, 2º INF, 1º CALOR, 2 CALOR
- * - ESO: 1º ESO A, 1 ESO A, 1ESOA, 1ESO_A, hasta 4º ESO D
- * - Bachillerato: 1º BACH A, 1 BACH A, 1BACHA, 1BACH_A, hasta 2º BACH D
+ * - Ciclos: 1º FRIO, 1 FRIO, 2º FRIO, 1º CALOR, 2 CALOR; FP Básica: 1º INF, 2 INF, 1º FPB
+ * - ESO: 1º ESO A, 1 ESO A, 1ESOA, 1ESO_A, 1º E.S.O. A, hasta 4º ESO D
+ * - Bachillerato: 1º BACH A, 1 BACH A, 1BACHA, 1BACH_A, 1º BTO A, hasta 2º BACH D
+ * Devuelve null si el texto no es claramente uno de esos grupos (p. ej. un grupo nuevo como «1º ESO E»):
+ * así la importación puede avisar en lugar de meter al alumno en otro grupo.
  */
-export function normalizarGrupoEducativo(raw: string): GrupoEducativo {
-  if (!raw) return '1ESO_A';
-  
-  const clean = raw
+export function reconocerGrupoEducativo(raw: string): GrupoEducativo | null {
+  if (!raw || !String(raw).trim()) return null;
+  // 1) Nombre, código u otra forma de escribirlo de un grupo del Panel (Panel → Grupos)
+  const exacto = grupoPorTexto(raw, true);
+  if (exacto) return exacto.codigo;
+  // 2) Formas habituales («1 ESO A», «1º BTO B»…), solo si ese grupo existe y está en uso
+  const codigo = deducirGrupo(raw);
+  return codigo && LISTA_GRUPOS_OFICIALES.some((g) => g.codigo === codigo) ? codigo : null;
+}
+
+function deducirGrupo(raw: string): GrupoEducativo | null {
+
+  const clean = String(raw)
     .toUpperCase()
-    .trim()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[ºª°]/g, '')
+    .replace(/[ºª°.]/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim()
     .replace(/\s+/g, '_');
+  const nivel = (max: number): string | null => {
+    const m = clean.match(/^([1-9])/) || clean.match(/(?:^|_)([1-9])(?:_|$)/);
+    return m && Number(m[1]) <= max ? m[1] : null;
+  };
+  const letra = (): string | null => {
+    const m = clean.match(/_?([A-Z])$/);
+    return m ? m[1] : null;
+  };
 
-  // Ciclos Formativos
-  if (clean.includes('FRIO') || clean.includes('FRIG') || clean.includes('CLIMA')) {
-    return clean.includes('2') ? '2_FRIO' : '1_FRIO';
-  }
-  if ((clean.includes('INF') || clean.includes('INFORM')) && !clean.includes('ESO') && !clean.includes('BACH')) {
-    return clean.includes('2') ? '2_INF' : '1_INF';
-  }
-  if (clean.includes('CALOR') || clean.includes('CALEF') || clean.includes('PROD_CALOR')) {
-    return clean.includes('2') ? '2_CALOR' : '1_CALOR';
-  }
-  if (clean.includes('FPB') || clean.includes('BASICA') || clean.includes('PROFESIONAL_BASICA')) {
-    return clean.includes('2') ? '2_INF' : '1_INF';
-  }
+  // Ciclos Formativos y FP Básica (sin letra)
+  const ciclo = (codigo: string): GrupoEducativo | null => {
+    const n = nivel(2);
+    return n ? (`${n}_${codigo}` as GrupoEducativo) : null;
+  };
+  if (clean.includes('FRIO') || clean.includes('FRIG') || clean.includes('CLIMA')) return ciclo('FRIO');
+  if (clean.includes('CALOR') || clean.includes('CALEF')) return ciclo('CALOR');
+  if (!clean.includes('ESO') && !clean.includes('BACH') && !clean.includes('BTO') &&
+      (clean.includes('INF') || clean.includes('FPB') || clean.includes('BASICA'))) return ciclo('INF');
 
   // E.S.O.
-  const esoMatch = clean.match(/^([1-4])_?E?S?O?_?([A-D])$/);
-  if (esoMatch) {
-    return `${esoMatch[1]}ESO_${esoMatch[2]}` as GrupoEducativo;
+  const eso = clean.match(/^([1-4])_?(?:ESO)?_?([A-Z])$/);
+  if (eso) return `${eso[1]}ESO_${eso[2]}` as GrupoEducativo;
+  if (clean.includes('ESO')) {
+    const n = nivel(4), l = letra();
+    return n && l ? (`${n}ESO_${l}` as GrupoEducativo) : null;
   }
 
   // Bachillerato
-  const bachMatch = clean.match(/^([1-2])_?B?A?C?H?_?([A-D])$/);
-  if (bachMatch) {
-    return `${bachMatch[1]}BACH_${bachMatch[2]}` as GrupoEducativo;
+  if (clean.includes('BACH') || clean.includes('BTO')) {
+    const n = nivel(2), l = letra();
+    return n && l ? (`${n}BACH_${l}` as GrupoEducativo) : null;
   }
 
-  // Casos comunes directos
-  if (clean.includes('1_BACH') || clean.includes('1BACH')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `1BACH_${l}` as GrupoEducativo;
-    return '1BACH_A';
-  }
-  if (clean.includes('2_BACH') || clean.includes('2BACH')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `2BACH_${l}` as GrupoEducativo;
-    return '2BACH_A';
-  }
+  return null;
+}
 
-  if (clean.includes('1_ESO') || clean.includes('1ESO')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `1ESO_${l}` as GrupoEducativo;
-    return '1ESO_A';
-  }
-  if (clean.includes('2_ESO') || clean.includes('2ESO')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `2ESO_${l}` as GrupoEducativo;
-    return '2ESO_A';
-  }
-  if (clean.includes('3_ESO') || clean.includes('3ESO')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `3ESO_${l}` as GrupoEducativo;
-    return '3ESO_A';
-  }
-  if (clean.includes('4_ESO') || clean.includes('4ESO')) {
-    const l = clean.slice(-1);
-    if (['A', 'B', 'C', 'D'].includes(l)) return `4ESO_${l}` as GrupoEducativo;
-    return '4ESO_A';
-  }
+export interface RevisionGruposImportacion {
+  /** Textos de curso del archivo que no son ningún grupo del centro, con cuántos alumnos y unos ejemplos. */
+  desconocidos: { texto: string; alumnos: number; ejemplos: string[] }[];
+  /** Grupos del centro que no traen ningún alumno en el archivo (quizá ya no existen este curso). */
+  sinAlumnado: GrupoEducativo[];
+}
 
-  return '1ESO_A';
+/** Compara los grupos del archivo de alumnado con los del centro, antes de importar. */
+export function revisarGruposImportacion(filas: AlumnoImportRow[]): RevisionGruposImportacion {
+  const porTexto = new Map<string, { texto: string; alumnos: number; ejemplos: string[] }>();
+  const presentes = new Set<string>();
+  filas.forEach((f) => {
+    if (f.grupoNoReconocido) {
+      const clave = f.grupoNoReconocido.trim().toUpperCase();
+      const d = porTexto.get(clave) || { texto: f.grupoNoReconocido.trim(), alumnos: 0, ejemplos: [] };
+      d.alumnos++;
+      if (d.ejemplos.length < 3) d.ejemplos.push(`${f.apellidos}, ${f.nombre}`);
+      porTexto.set(clave, d);
+    } else {
+      presentes.add(f.grupo);
+    }
+  });
+  return {
+    desconocidos: [...porTexto.values()].sort((a, b) => a.texto.localeCompare(b.texto, 'es')),
+    sinAlumnado: presentes.size ? LISTA_GRUPOS_OFICIALES.map((g) => g.codigo).filter((c) => !presentes.has(c)) : [],
+  };
+}
+
+/**
+ * Como reconocerGrupoEducativo, pero siempre devuelve un grupo (1º ESO A si no lo reconoce).
+ * Solo para usos antiguos: la importación de alumnado usa reconocerGrupoEducativo y avisa.
+ */
+export function normalizarGrupoEducativo(raw: string): GrupoEducativo {
+  return reconocerGrupoEducativo(raw) || '1ESO_A';
 }
 
 /**
@@ -316,12 +339,13 @@ export function parsearArchivoODSoExcel(arrayBuffer: ArrayBuffer): {
       continue;
     }
 
-    const grupo = normalizarGrupoEducativo(cursoRaw);
+    const grupo = reconocerGrupoEducativo(cursoRaw);
 
     filas.push({
       nombre: nombre || 'Sin nombre',
       apellidos,
-      grupo,
+      grupo: grupo || '1ESO_A',
+      ...(grupo ? {} : { grupoNoReconocido: cursoRaw || '(vacío)' }),
       nie: nie || undefined,
     });
   }

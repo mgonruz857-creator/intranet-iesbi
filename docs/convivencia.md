@@ -73,6 +73,10 @@ Antes de tocar nada, **no restaurar ni borrar sin que Miguel Ángel lo decida** 
   se ve un resumen (`previsualizarImportacionAlumnos`): nuevos, cambios de grupo y quien ya no figura, marcado para darse
   de baja (motivo «No figura en Séneca (curso …)»). Quien tiene un expediente abierto sale aparte sin marcar; si falta
   más de la mitad del alumnado activo (archivo parcial) no se marca a nadie.
+- Grupos al importar (17/12/2026): un curso del archivo que no es ningún grupo del centro (`reconocerGrupoEducativo`
+  devuelve null) detiene la importación con un aviso; los grupos del centro sin alumnado en el archivo salen como aviso
+  (`revisarGruposImportacion`). Los grupos del centro se gestionan en Panel → Grupos (clave `grupos_centro`, acción
+  `guardarGrupos`, `src/nucleo/grupos.ts`); sin lista guardada, los de siempre (`GRUPOS_POR_DEFECTO`).
 - Convivencia ya no tiene su propio botón de nuevo curso (los cursos guardados antes en el navegador se siguen viendo).
 
 ## Reglas de la app que hay que respetar

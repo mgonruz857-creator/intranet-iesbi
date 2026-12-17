@@ -96,7 +96,7 @@ export default function CursoEscolar({ curso, archivados, profesores, sustitucio
             <li>El alumnado se mantiene con 10 puntos. Después se importa el archivo de Séneca del curso nuevo: cambia cada alumno de grupo y propone dar de baja a quien ya no está.</li>
             <li>Se borran los <strong>horarios</strong> (se suben los nuevos desde el PDF de Séneca) y se quitan todas las <strong>tutorías</strong>.</li>
             <li>Terminan las <strong>sustituciones</strong>: los titulares vuelven a tener acceso.</li>
-            <li>Profesorado y permisos se mantienen. Guardias y salidas no cambian.</li>
+            <li>Profesorado, permisos y grupos se mantienen. Guardias y salidas no cambian.</li>
           </ul>
 
           <label className="block text-sm">

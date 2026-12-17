@@ -4,6 +4,7 @@ import { llamarApi as llamar, type RespuestaApi } from '../convivencia/services/
 import { LISTA_GRUPOS_OFICIALES } from '../convivencia/types/convivencia';
 import { GRUPOS_SOLO_HORARIO, PREFIJO_GRUPO_PROPIO, esGrupoPropio } from '../../nucleo/seneca/horarioSeneca';
 import type { PermisosIntranet } from '../../nucleo/accesoUnico';
+import { etiquetaDeGrupo } from '../../nucleo/grupos';
 
 export type { PermisosIntranet };
 
@@ -52,15 +53,16 @@ export function llamarApi(accion: string, datos: Record<string, unknown> = {}, t
 }
 
 /** Grupos para los horarios: los de convivencia y, además, los que solo cuentan para horarios (Avanza21, autismo, PTVAL). */
-export const GRUPOS: string[] = [...LISTA_GRUPOS_OFICIALES.map((g) => g.codigo), ...GRUPOS_SOLO_HORARIO.map((g) => g.codigo)];
+export function gruposHorario(): string[] {
+  return [...LISTA_GRUPOS_OFICIALES.map((g) => g.codigo), ...GRUPOS_SOLO_HORARIO.map((g) => g.codigo)];
+}
 
 export function etiquetaGrupo(codigo: string): string {
   if (codigo === 'GUARDIA') return 'Guardia';
   if (codigo === 'GUARDIA_RECREO') return 'Guardia de recreo';
   if (codigo === 'GUARDIA_PAC') return 'Guardia PAC';
   if (esGrupoPropio(codigo)) return codigo.slice(PREFIJO_GRUPO_PROPIO.length);
-  return LISTA_GRUPOS_OFICIALES.find((g) => g.codigo === codigo)?.etiqueta
-    || GRUPOS_SOLO_HORARIO.find((g) => g.codigo === codigo)?.etiqueta || codigo || '—';
+  return etiquetaDeGrupo(codigo) || '—';
 }
 
 export function nombreCompleto(d: { nombre: string; apellidos: string }): string {

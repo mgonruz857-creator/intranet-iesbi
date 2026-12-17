@@ -56,7 +56,7 @@ export default function Aula({ usuario, avisar }: Props) {
   const { franja, cupo, activas } = estado;
   const lleno = activas.length >= cupo.global;
   const porEdificio = cupo.edificio
-    ? (['A', 'B'] as const).map((ed) => ({ ed, n: activas.filter((s) => edificioDe(s.grupo) === ed).length }))
+    ? (['A', 'B'] as const).map((ed) => ({ ed, n: activas.filter((s) => (s.edificio || edificioDe(s.grupo)) === ed).length }))
     : [];
   const q = normalizar(buscar);
   const alumnos = estado.alumnos.filter((a) => !q || normalizar(a.apellidos + ' ' + a.nombre).includes(q));
@@ -112,7 +112,7 @@ export default function Aula({ usuario, avisar }: Props) {
             {porEdificio.map(({ ed, n }) => {
               const max = cupo.edificio!;
               const completo = n >= max;
-              const suyo = estado.grupo && edificioDe(estado.grupo) === ed;
+              const suyo = estado.grupo && (estado.edificio || edificioDe(estado.grupo)) === ed;
               return (
                 <div key={ed} className="text-center" aria-label={'Fuera en el edificio ' + ed + ': ' + n + ' de ' + max}>
                   <div className={'text-3xl font-extrabold tabular-nums leading-none ' + (completo ? 'text-red-600' : 'text-slate-900')}>{n}/{max}</div>
@@ -165,7 +165,7 @@ export default function Aula({ usuario, avisar }: Props) {
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 break-words">
-                    {etiquetaGrupo(s.grupo)} (edif. {edificioDe(s.grupo)}) · salió a las {s.hora} · {s.docente_corto || s.docente_nombre || s.docente}{s.excepcional ? ' · excepcional' : ''}
+                    {etiquetaGrupo(s.grupo)} (edif. {(s.edificio || edificioDe(s.grupo))}) · salió a las {s.hora} · {s.docente_corto || s.docente_nombre || s.docente}{s.excepcional ? ' · excepcional' : ''}
                   </div>
                   <div className="flex gap-2">
                     <button onClick={() => regreso(s)} disabled={ocupado === s.exit_id}
