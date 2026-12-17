@@ -579,7 +579,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <span>¿Has olvidado tu contraseña?</span>
             </div>
             <p className="text-slate-500 leading-relaxed pl-5">
-              Si olvidas tu contraseña o necesitas cambiarla, Jefatura de Estudios puede restablecer tu cuenta desde la <em>«Gestión del Claustro»</em> para que puedas volver a elegir una nueva en tu siguiente inicio de sesión.
+              Si olvidas tu contraseña o necesitas cambiarla, Jefatura de Estudios puede restablecer tu cuenta desde <em>Panel del centro → Profesorado</em> para que puedas volver a elegir una nueva en tu siguiente inicio de sesión.
             </p>
           </div>
 

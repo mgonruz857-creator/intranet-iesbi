@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { llamarApi, etiquetaGrupo, nombreCompleto, type DocentePanel, type FilaHorario, type PermisosIntranet } from '../api';
+import { llamarApi, etiquetaGrupo, nombreCompleto, type DocentePanel, type FilaHorario, type PermisosIntranet, type Sustitucion } from '../api';
 
 interface Props {
   profesores: DocentePanel[];
   horarios: FilaHorario[];
+  sustituciones: Sustitucion[];
   avisar: (texto: string, error?: boolean) => void;
   alCambiar: (lista: DocentePanel[]) => void;
 }
@@ -13,7 +14,7 @@ const OPCIONES = {
   guardias: [['DOCENTE', 'Docente'], ['JEFATURA', 'Jefatura']],
 } as const;
 
-export default function Profesorado({ profesores, horarios, avisar, alCambiar }: Props) {
+export default function Profesorado({ profesores, horarios, sustituciones, avisar, alCambiar }: Props) {
   const [filtro, setFiltro] = useState('');
   const [verBajas, setVerBajas] = useState(false);
   const [guardando, setGuardando] = useState('');
@@ -23,6 +24,15 @@ export default function Profesorado({ profesores, horarios, avisar, alCambiar }:
     horarios.forEach((f) => { m[f[0]] = (m[f[0]] || 0) + 1; });
     return m;
   }, [horarios]);
+
+  // Sustituciones en curso: el sustituto usa el horario del titular; el titular no entra mientras dura
+  const nombreDe = (email: string) => {
+    const p = profesores.find((x) => x.email.toLowerCase() === email.toLowerCase());
+    return p ? nombreCompleto(p) : email;
+  };
+  const activas = sustituciones.filter((x) => x.estado === 'ACTIVA');
+  const sustituyeA = (email: string) => activas.find((x) => x.sustituto.toLowerCase() === email.toLowerCase());
+  const sustituidoPor = (email: string) => activas.find((x) => x.titular.toLowerCase() === email.toLowerCase());
 
   const q = filtro.toLowerCase();
   const lista = profesores
@@ -79,7 +89,16 @@ export default function Profesorado({ profesores, horarios, avisar, alCambiar }:
                   </td>
                   <td className="p-2 whitespace-nowrap text-xs">{d.tutor_de_grupo ? etiquetaGrupo(d.tutor_de_grupo) : '—'}</td>
                   <td className="p-2 whitespace-nowrap text-xs">
-                    {horasDe[d.email.toLowerCase()] ? horasDe[d.email.toLowerCase()] + ' h' : <span className="text-amber-700">Sin horario</span>}
+                    {(() => {
+                      const e = d.email.toLowerCase();
+                      const titular = sustituyeA(e);
+                      const sust = sustituidoPor(e);
+                      if (titular && horasDe[titular.titular.toLowerCase()]) {
+                        return <span title={'Usa el horario de ' + nombreDe(titular.titular)}>{horasDe[titular.titular.toLowerCase()]} h <span className="text-slate-500">(sustituye a {nombreDe(titular.titular)})</span></span>;
+                      }
+                      if (sust) return <span className="text-slate-500">{horasDe[e] ? horasDe[e] + ' h · ' : ''}de baja, le sustituye {nombreDe(sust.sustituto)}</span>;
+                      return horasDe[e] ? horasDe[e] + ' h' : <span className="text-amber-700">Sin horario</span>;
+                    })()}
                   </td>
                   <td className="p-2 whitespace-nowrap text-xs">{d.permisos.convivencia === 'ADMIN' ? 'Administrador' : 'Docente'}</td>
                   {(['salidas', 'guardias'] as const).map((m) => (

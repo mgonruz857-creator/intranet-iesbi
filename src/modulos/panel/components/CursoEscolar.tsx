@@ -94,9 +94,9 @@ export default function CursoEscolar({ curso, archivados, profesores, sustitucio
             <li>Alumnado, partes, compensaciones y expedientes del curso {curso} se guardan en un <strong>archivo aparte</strong>, que se consulta en Convivencia → Analítica.</li>
             <li>Partes y compensaciones vuelven a cero. Los <strong>expedientes abiertos</strong> siguen en el curso nuevo.</li>
             <li>El alumnado se mantiene con 10 puntos. Después se importa el archivo de Séneca del curso nuevo: cambia cada alumno de grupo y propone dar de baja a quien ya no está.</li>
-            <li>Se borran los <strong>horarios</strong> (se suben los nuevos desde el PDF de Séneca) y se quitan todas las <strong>tutorías</strong>.</li>
+            <li>Se borran los <strong>horarios</strong> (se suben los nuevos desde el PDF de Séneca) y el <strong>Excel de guardias de Dirección</strong> (se sube el del curso nuevo), y se quitan todas las <strong>tutorías</strong>.</li>
             <li>Terminan las <strong>sustituciones</strong>: los titulares vuelven a tener acceso.</li>
-            <li>Profesorado, permisos y grupos se mantienen. Guardias y salidas no cambian.</li>
+            <li>Se mantienen el profesorado, los permisos, los grupos, el horario y las normas y los módulos encendidos. El historial de guardias y salidas no cambia.</li>
           </ul>
 
           <label className="block text-sm">
