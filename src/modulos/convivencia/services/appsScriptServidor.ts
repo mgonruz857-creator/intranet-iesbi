@@ -1764,7 +1764,11 @@ function guardarPermisos(req) {
       return x && x.email && x.estado !== 'INACTIVO' && permisosDe(db, x).panel;
     }).length;
     if (!quedan) fallo('ULTIMO_ADMIN', 'Debe quedar al menos un administrador del panel.');
-    registrarAuditoria(db, s.email, 'Docente/' + norm(p.email), 'Permisos de la intranet: ' + JSON.stringify(guardar));
+    var textoPermiso = { DOCENTE: 'docente', DIRECTIVO: 'equipo directivo', JEFATURA: 'jefatura' };
+    registrarAuditoria(db, s.email, 'Docente/' + norm(p.email), 'Permisos de la intranet: administra el panel: ' +
+      (guardar.panel ? 'sí' : 'no') + Object.keys(PERMISOS_MODULO).map(function (m) {
+        return '; ' + m + ': ' + (textoPermiso[guardar[m]] || guardar[m]);
+      }).join(''));
     escribirDb(db);
     return { ok: true, permisos: permisosDe(db, p) };
   } finally {

@@ -75,7 +75,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'panel',
     nombre: 'Panel del centro',
-    descripcion: 'Profesorado, permisos de cada módulo y horarios.',
+    descripcion: 'Profesorado, alumnado, permisos, horarios, grupos, normas, módulos, copias y curso escolar.',
     icono: Settings2,
     disponible: true,
     soloPanel: true,

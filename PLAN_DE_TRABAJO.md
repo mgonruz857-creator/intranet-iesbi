@@ -299,3 +299,9 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       `estadoModulos`, acción `guardarModulos`, auditoría); sin guardar nunca, `MODULOS_ACTIVOS` (src/config/modulosCentro.ts).
       La web lo recibe en `perfilIntranet` (`modulos`) y con los datos (`modulos_centro`). Prueba `modulos_centro`.
       Hace falta pegar Intranet.gs y nueva versión.
+- [x] 17/12: **Revisión completa del Panel** (petición de Miguel Ángel antes de pasarlo al centro). Arreglos: Permisos
+      muestra las sustituciones en la columna Horario (el sustituto ya no sale «Sin horario»); Alumnado enseña el
+      nombre del grupo (1º ESO A), no el código; títulos en lenguaje claro (Importar alumnado/profesorado, Registro de
+      cambios, Revisar duplicados, Alta de docente…); el registro de permisos ya no guarda texto técnico; Curso escolar
+      avisa de que se borra también el Excel de guardias y de que grupos, horario y normas y módulos se mantienen;
+      descripción del Panel en la portada al día. Intranet.gs cambia (texto del registro de permisos).

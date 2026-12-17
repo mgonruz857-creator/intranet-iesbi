@@ -141,7 +141,7 @@ export default function App() {
         ) : pestana === 'modulos' ? (
           <Modulos key={versionGrupos} modulos={modulos} avisar={avisar} alGuardar={cargar} />
         ) : pestana === 'permisos' ? (
-          <Profesorado profesores={profesores} horarios={horarios} avisar={avisar} alCambiar={setProfesores} />
+          <Profesorado profesores={profesores} horarios={horarios} sustituciones={sustituciones} avisar={avisar} alCambiar={setProfesores} />
         ) : (
           <Horarios profesores={profesores} horarios={horarios} pendientes={pendientes} sustituciones={sustituciones} equivalencias={equivalencias} correspondencias={correspondencias} cuadrante={cuadrante} avisar={avisar} alGuardar={cargar} />
         )}
