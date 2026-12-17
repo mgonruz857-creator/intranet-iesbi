@@ -8,6 +8,7 @@ import { llamarApi } from '../modulos/convivencia/services/apiService';
 import { StorageService } from '../modulos/convivencia/services/storageService';
 import type { Profesor } from '../modulos/convivencia/types/convivencia';
 import { EVENTO_SESION_INTRANET, avisarCambioSesion } from './sesion';
+import { aplicarModulosCentro } from './modulos';
 
 export interface Vale { datos: string; firma: string }
 
@@ -110,6 +111,7 @@ export function usePermisosIntranet(usuario: Profesor | null): PermisosIntranet 
     let vigente = true;
     llamarApi('perfilIntranet', { token: AuthService.getToken() }).then((r) => {
       if (!vigente || !r.ok || !r.permisos) return;
+      if ('modulos' in r) aplicarModulosCentro(r.modulos); // Panel → Módulos (antes de pintar la portada)
       setPermisos(r.permisos as PermisosIntranet);
       try { sessionStorage.setItem(CLAVE_PERMISOS, JSON.stringify({ email, permisos: r.permisos })); } catch { /* nada */ }
     });

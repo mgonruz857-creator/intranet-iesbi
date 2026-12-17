@@ -292,4 +292,10 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       Salidas 1.7.0 (`normasSalidas_`) arma las franjas, bloques, cupos y mensajes con ellas. El Excel de guardias de
       Dirección usa estas horas si una fila no trae la hora. No cambian: horarios del PDF de Séneca (traen sus horas) ni
       los tramos de los partes de Convivencia (texto guardado). Prueba `normas_centro` (en `test:acceso`). Hace falta
-      pegar Intranet.gs y Salidas.gs (+ Guardias.gs igual) y nueva versión. Pendiente: fase 3 (encender/apagar módulos).
+      pegar Intranet.gs y Salidas.gs (+ Guardias.gs igual) y nueva versión.
+- [x] 17/12: **Panel → Módulos** (fase 3): casillas para encender y apagar Salidas y Guardias sin tocar el programa.
+      Apagado = «Próximamente» en la portada y el servidor responde MODULO_APAGADO; los datos se conservan. Se guarda en la
+      propiedad del script `MODULOS_CENTRO` (se lee sin abrir la base de datos en cada petición de los módulos;
+      `estadoModulos`, acción `guardarModulos`, auditoría); sin guardar nunca, `MODULOS_ACTIVOS` (src/config/modulosCentro.ts).
+      La web lo recibe en `perfilIntranet` (`modulos`) y con los datos (`modulos_centro`). Prueba `modulos_centro`.
+      Hace falta pegar Intranet.gs y nueva versión.

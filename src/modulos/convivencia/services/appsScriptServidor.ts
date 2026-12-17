@@ -1006,6 +1006,7 @@ function doPost(e) {
       case 'guardarPermisos': return salida(guardarPermisos(req));
       case 'guardarGrupos': return salida(guardarGrupos(req));
       case 'guardarNormasCentro': return salida(guardarNormasCentro(req));
+      case 'guardarModulos': return salida(guardarModulos(req));
       case 'guardarHorarios': return salida(guardarHorarios(req));
       case 'resolverHorarioPendiente': return salida(resolverHorarioPendiente(req));
       case 'guardarCuadranteGuardias': return salida(guardarCuadranteGuardias(req));
@@ -1549,7 +1550,7 @@ function sesionPanel(req, db) {
 function perfilIntranet(req) {
   var db = leerDb();
   var s = sesion(req.token, db);
-  return { ok: true, usuario: perfilPublico(s.prof), permisos: permisosDe(db, s.prof) };
+  return { ok: true, usuario: perfilPublico(s.prof), permisos: permisosDe(db, s.prof), modulos: estadoModulos() };
 }
 
 /**
@@ -1595,7 +1596,7 @@ function panelLeer(req) {
            equivalencias: db.equivalencias_grupos || {}, correspondencias: db.correspondencia_docentes || {},
            cuadranteGuardias: db.cuadrante_guardias || null,
            grupos: db.grupos_centro || null, alumnosPorGrupo: alumnosPorGrupo(db),
-           normas: db.normas_centro || null };
+           normas: db.normas_centro || null, modulos: estadoModulos(), modulosPorDefecto: MODULOS_ACTIVOS };
 }
 
 /** Alumnado de alta en cada grupo (para el Panel → Grupos). */
@@ -2323,14 +2324,53 @@ function modulosInstalados() {
   return m;
 }
 
-// Módulos abiertos al profesorado (en el centro, los mismos que la portada; en PRUEBAS, todos)
+// Módulos abiertos al profesorado si nunca se han cambiado en Panel → Módulos (en el centro, los de
+// src/config/modulosCentro.ts; en PRUEBAS, todos)
 var MODULOS_ACTIVOS = { salidas: __SALIDAS_ACTIVO__, guardias: __GUARDIAS_ACTIVO__ };
+
+/**
+ * Módulos encendidos ahora (17/12/2026): lo elegido en Panel → Módulos, guardado en la propiedad del script
+ * MODULOS_CENTRO (se lee rápido, sin abrir la base de datos, en cada petición de Salidas y Guardias); lo que no esté
+ * ahí, MODULOS_ACTIVOS.
+ */
+function estadoModulos() {
+  var guardado = {};
+  try { guardado = JSON.parse(PropertiesService.getScriptProperties().getProperty('MODULOS_CENTRO') || '{}') || {}; } catch (e) { guardado = {}; }
+  var r = {};
+  Object.keys(MODULOS_ACTIVOS).forEach(function (k) { r[k] = typeof guardado[k] === 'boolean' ? guardado[k] : MODULOS_ACTIVOS[k]; });
+  return r;
+}
+
+/** Panel → Módulos: enciende o apaga Salidas y Guardias para todo el profesorado (solo administradores del panel). */
+function guardarModulos(req) {
+  var lock = LockService.getScriptLock();
+  esperarTurno(lock, 20000);
+  try {
+    var db = leerDb(true);
+    var s = sesionPanel(req, db);
+    var pedido = req.modulos || {};
+    var nuevo = {};
+    Object.keys(MODULOS_ACTIVOS).forEach(function (k) {
+      if (typeof pedido[k] !== 'boolean') fallo('DATOS', 'Falta decir si ' + k + ' está encendido o apagado.');
+      nuevo[k] = pedido[k];
+    });
+    var antes = estadoModulos();
+    PropertiesService.getScriptProperties().setProperty('MODULOS_CENTRO', JSON.stringify(nuevo));
+    var cambios = Object.keys(nuevo).filter(function (k) { return nuevo[k] !== antes[k]; })
+      .map(function (k) { return k + (nuevo[k] ? ' encendido' : ' apagado'); });
+    registrarAuditoria(db, s.email, 'Módulos', cambios.length ? cambios.join(', ') : 'Sin cambios');
+    escribirDb(db);
+    return { ok: true, modulos: estadoModulos() };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function atenderModulo(req) {
   var m = modulosInstalados()[String(req.modulo || '')];
   if (!m) return { ok: false, codigo: 'SIN_MODULO', mensaje: 'El módulo ' + req.modulo + ' no está instalado en el servidor de la intranet.' };
   if (req.accion === 'logout') { cerrarSesion(req.token); return { ok: true }; }
-  if (!MODULOS_ACTIVOS[String(req.modulo)]) return { ok: false, codigo: 'MODULO_APAGADO', mensaje: 'Este apartado aún no está disponible en el centro.' };
+  if (!estadoModulos()[String(req.modulo)]) return { ok: false, codigo: 'MODULO_APAGADO', mensaje: 'Este apartado aún no está disponible en el centro.' };
   return m.atender(req, sesionModulo(req.token));
 }
 
@@ -2656,6 +2696,7 @@ function datosParaApp(db, prof) {
   if (!esAdmin(prof)) delete data.cursos_archivados;
   data.grupos_centro = db.grupos_centro || null;   // Panel → Grupos (null = los de siempre)
   data.normas_centro = db.normas_centro || null;   // Panel → Horario y normas (null = las de siempre)
+  data.modulos_centro = estadoModulos();             // Panel → Módulos
   // Su horario (con las horas prestadas si es sustituto), para proponer el grupo con el que está en cada momento
   var yo = norm(prof.email);
   data.mi_horario = horariosEfectivos(db).filter(function (f) {
