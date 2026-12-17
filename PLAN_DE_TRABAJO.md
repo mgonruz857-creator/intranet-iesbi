@@ -282,3 +282,5 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       leen la lista del Panel. Prueba `grupos_centro` (en `test:acceso`). Hace falta pegar Intranet.gs, Salidas.gs y
       Guardias.gs + nueva versión. Pendiente (propuesto): fase 2 horario del centro y normas de Salidas en el Panel;
       fase 3 encender/apagar módulos desde el Panel.
+      Arreglo (aviso de Miguel Ángel): un grupo nuevo salía al final de las listas; ahora va junto a los de su etapa y
+      curso (1º ESO E detrás de 1º ESO D) en Convivencia, Panel y Horarios (`ordenarGrupos`). Solo web.

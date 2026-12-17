@@ -102,10 +102,22 @@ export function limpiarGruposCentro(lista: unknown): GrupoCentro[] | null {
   return out.length ? out : null;
 }
 
+/**
+ * Cada grupo junto a los de su misma etapa y curso (un 1º ESO E nuevo, detrás de 1º ESO D), y dentro de ellos por
+ * código. Los bloques (etapa + curso) quedan en el orden en que aparecen por primera vez en la lista.
+ */
+export function ordenarGrupos(lista: GrupoCentro[]): GrupoCentro[] {
+  const bloque = (x: GrupoCentro) => `${x.etapa}|${(/^\d+/.exec(x.codigo) || [''])[0]}`;
+  const orden = new Map<string, number>();
+  lista.forEach((x) => { if (!orden.has(bloque(x))) orden.set(bloque(x), orden.size); });
+  return [...lista].sort((a, b) => (orden.get(bloque(a))! - orden.get(bloque(b))!)
+    || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+}
+
 /** Pone en uso la lista del servidor (o la de siempre si no hay ninguna guardada). */
 export function aplicarGruposCentro(lista: unknown, recordar = true): void {
   const limpia = limpiarGruposCentro(lista);
-  todos = limpia || GRUPOS_POR_DEFECTO.map((x) => ({ ...x, seneca: [...x.seneca] }));
+  todos = ordenarGrupos(limpia || GRUPOS_POR_DEFECTO.map((x) => ({ ...x, seneca: [...x.seneca] })));
   LISTA_GRUPOS_OFICIALES.splice(0, LISTA_GRUPOS_OFICIALES.length,
     ...todos.filter((x) => x.activo && x.etapa !== 'SOLO_HORARIO')
       .map((x) => ({ codigo: x.codigo, etiqueta: x.etiqueta, etapa: x.etapa as InfoGrupoDetallada['etapa'], descripcion: x.descripcion })));

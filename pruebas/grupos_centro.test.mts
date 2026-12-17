@@ -95,5 +95,17 @@ r = conv.post({ accion: 'cambiarCurso', token: tAdmin, nuevo: '2027/2028', confi
 ok('curso cambiado', r.ok, r.error);
 ok('los grupos siguen', conv.post({ accion: 'panelLeer', token: tAdmin }).grupos.length === lista.length);
 
+console.log('== Orden en las listas (un grupo nuevo, junto a los de su curso)');
+{
+  const { aplicarGruposCentro, LISTA_GRUPOS_OFICIALES } = await import('../src/nucleo/grupos.ts');
+  const nuevos = [...copia(), { codigo: '1ESO_E', etiqueta: '1º ESO E', etapa: 'ESO', descripcion: '', edificio: 'B', conflictivo: false, activo: true, seneca: [] },
+    { codigo: '2BACH_E', etiqueta: '2º BACH E', etapa: 'BACHILLERATO', descripcion: '', edificio: 'A', conflictivo: false, activo: true, seneca: [] }];
+  aplicarGruposCentro(nuevos, false);
+  const cod = LISTA_GRUPOS_OFICIALES.map((g: any) => g.codigo);
+  ok('1º ESO E justo detrás de 1º ESO D', cod.indexOf('1ESO_E') === cod.indexOf('1ESO_D') + 1, cod.join(','));
+  ok('2º BACH E justo detrás de 2º BACH D', cod.indexOf('2BACH_E') === cod.indexOf('2BACH_D') + 1);
+  ok('2º ESO A sigue detrás del bloque de 1º', cod.indexOf('2ESO_A') === cod.indexOf('1ESO_E') + 1);
+}
+
 console.log(fallos ? `\n${fallos} FALLOS` : '\nTodo correcto');
 process.exit(fallos ? 1 : 0);
