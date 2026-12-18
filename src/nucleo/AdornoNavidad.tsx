@@ -67,18 +67,30 @@ const ESTILOS = `
 .navidad-al-reves { transform: translateX(105vw); animation-name: navidad-cruzar-al-reves; }
 .navidad-volar { display: inline-block; animation: navidad-volar 2.4s ease-in-out infinite; }
 .navidad-andar { display: inline-block; animation: navidad-andar 0.8s ease-in-out infinite; }
+@keyframes navidad-saludar {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  70%, 90% { transform: rotate(-28deg); }
+  80% { transform: rotate(8deg); }
+}
+@keyframes navidad-fugaz {
+  0% { transform: translate(-10vw, 0) rotate(12deg); opacity: 0; }
+  2% { opacity: 1; }
+  16% { transform: translate(110vw, 22vh) rotate(12deg); opacity: 0; }
+  100% { transform: translate(110vw, 22vh) rotate(12deg); opacity: 0; }
+}
+.navidad-saludar { transform-box: fill-box; transform-origin: 0% 100%; animation: navidad-saludar 4s ease-in-out infinite; }
+.navidad-fugaz { position: absolute; top: 6vh; left: 0; opacity: 0; animation: navidad-fugaz 16s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .navidad-copo, .navidad-copo > span, .navidad-luz, .navidad-balanceo, .navidad-viaje { animation: none; }
-  .navidad-copo, .navidad-viaje { display: none; }
+  .navidad-copo, .navidad-copo > span, .navidad-luz, .navidad-balanceo, .navidad-viaje, .navidad-saludar, .navidad-fugaz { animation: none; }
+  .navidad-copo, .navidad-viaje, .navidad-fugaz { display: none; }
 }
 @media print { .navidad { display: none !important; } }
 `;
 
-/** Nieve cayendo sobre toda la pantalla (detrás de los clics). */
-export const NieveNavidad: React.FC = () => (
-  <div className="navidad fixed inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
+const Copos: React.FC<{ cuantos?: number }> = ({ cuantos = COPOS.length }) => (
+  <>
     <style>{ESTILOS}</style>
-    {COPOS.map((c, i) => (
+    {COPOS.slice(0, cuantos).map((c, i) => (
       <div
         key={i}
         className="navidad-copo"
@@ -87,6 +99,13 @@ export const NieveNavidad: React.FC = () => (
         <span style={{ animationDuration: `${c.duracion / 3}s`, ['--vaiven' as string]: `${c.vaiven}px` }}>❄</span>
       </div>
     ))}
+  </>
+);
+
+/** Portada: nieve, Papá Noel y Reyes Magos sobre toda la pantalla, detrás de las tarjetas y sin recibir clics. */
+export const NieveNavidad: React.FC = () => (
+  <div className="navidad fixed inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
+    <Copos />
     {/* A la vez: Papá Noel cruza volando por arriba de izquierda a derecha y los Reyes Magos por abajo de derecha a izquierda. */}
     <div className="navidad-viaje top-24" style={{ animationDelay: '-39.5s' }}>
       <span className="navidad-volar"><TrineoPapaNoel /></span>
@@ -159,6 +178,77 @@ const ReyesMagos: React.FC = () => (
       fill="#facc15"
     />
   </svg>
+);
+
+const Arbol: React.FC = () => {
+  const bolas: [number, number, string][] = [
+    [62, 52, '#ef4444'], [78, 60, '#facc15'], [52, 88, '#3b82f6'], [88, 96, '#ef4444'], [70, 104, '#ec4899'],
+    [40, 132, '#facc15'], [64, 140, '#22d3ee'], [96, 136, '#f97316'], [32, 168, '#ec4899'], [58, 176, '#ef4444'],
+    [84, 172, '#facc15'], [108, 170, '#3b82f6'],
+  ];
+  return (
+    <svg viewBox="0 0 140 220" className="w-36 h-auto" aria-hidden="true">
+      <rect x="60" y="186" width="20" height="22" fill="#78350f" />
+      <path d="M70 26 L112 80 L28 80 Z M70 54 L124 124 L16 124 Z M70 92 L136 190 L4 190 Z" fill="#15803d" />
+      <path d="M44 72 Q70 84 100 70 M30 116 Q72 132 112 112 M18 180 Q70 196 124 176" stroke="#facc15" strokeWidth="2" fill="none" />
+      {bolas.map(([x, y, c], i) => (
+        <circle key={i} cx={x} cy={y} r="5" fill={c} className="navidad-luz" style={{ color: c, animationDelay: `${(i % 4) * 0.4}s` }} />
+      ))}
+      <path className="navidad-luz" style={{ color: '#facc15' }} fill="#facc15"
+        d="M70 4 L74 16 L86 16 L76 23 L80 35 L70 28 L60 35 L64 23 L54 16 L66 16 Z" />
+      <rect x="22" y="198" width="26" height="18" rx="2" fill="#dc2626" />
+      <path d="M35 198 V216 M22 207 H48" stroke="#facc15" strokeWidth="3" />
+      <rect x="96" y="202" width="22" height="14" rx="2" fill="#2563eb" />
+      <path d="M107 202 V216" stroke="#f8fafc" strokeWidth="3" />
+    </svg>
+  );
+};
+
+const MunecoNieve: React.FC = () => (
+  <svg viewBox="0 0 150 210" className="w-36 h-auto" aria-hidden="true">
+    <ellipse cx="75" cy="204" rx="58" ry="6" fill="#e0f2fe" />
+    <path d="M44 112 L10 84" stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+    <path className="navidad-saludar" d="M106 112 L140 80 M131 88 L140 92 M134 84 L134 74" stroke="#78350f" strokeWidth="4" strokeLinecap="round" fill="none" />
+    <circle cx="75" cy="160" r="44" fill="#ffffff" stroke="#bae6fd" strokeWidth="2" />
+    <circle cx="75" cy="102" r="32" fill="#ffffff" stroke="#bae6fd" strokeWidth="2" />
+    <circle cx="75" cy="52" r="24" fill="#ffffff" stroke="#bae6fd" strokeWidth="2" />
+    <circle cx="75" cy="96" r="3" fill="#1e293b" /><circle cx="75" cy="112" r="3" fill="#1e293b" /><circle cx="75" cy="150" r="3" fill="#1e293b" />
+    <circle cx="67" cy="47" r="2.6" fill="#1e293b" /><circle cx="83" cy="47" r="2.6" fill="#1e293b" />
+    <path d="M75 54 L94 58 L75 59 Z" fill="#f97316" />
+    <path d="M65 63 Q75 69 85 63" stroke="#1e293b" strokeWidth="2" fill="none" strokeLinecap="round" />
+    <path d="M50 72 Q75 82 100 72 L100 80 Q75 90 50 80 Z" fill="#dc2626" />
+    <path d="M88 78 L94 104 L84 104 L82 80 Z" fill="#dc2626" />
+    <rect x="50" y="28" width="50" height="6" rx="2" fill="#1e293b" />
+    <rect x="58" y="2" width="34" height="28" rx="3" fill="#1e293b" />
+    <rect x="58" y="22" width="34" height="5" fill="#dc2626" />
+  </svg>
+);
+
+const EstrellaFugaz: React.FC = () => (
+  <svg viewBox="0 0 120 20" className="navidad-fugaz w-40 h-auto" aria-hidden="true">
+    <defs>
+      <linearGradient id="navidad-estela" x1="0" x2="1">
+        <stop offset="0" stopColor="#facc15" stopOpacity="0" />
+        <stop offset="1" stopColor="#facc15" stopOpacity="0.8" />
+      </linearGradient>
+    </defs>
+    <path d="M0 10 L100 7 L100 13 Z" fill="url(#navidad-estela)" />
+    <path d="M108 2 L110 8 L116 8 L111 12 L113 18 L108 14 L103 18 L105 12 L100 8 L106 8 Z" fill="#facc15" />
+  </svg>
+);
+
+/**
+ * Pantalla de inicio de sesión: parecido a la portada pero distinto. Un poco de nieve, una estrella fugaz de vez en
+ * cuando y, a los lados del formulario (solo en pantallas anchas, para no taparlo), un árbol con luces y un muñeco de
+ * nieve que saluda. Va por encima de la pantalla pero nunca recibe clics.
+ */
+export const AdornoLogin: React.FC = () => (
+  <div className="navidad fixed inset-0 overflow-hidden pointer-events-none z-30" aria-hidden="true">
+    <Copos cuantos={16} />
+    <EstrellaFugaz />
+    <div className="hidden xl:block absolute bottom-4 left-[7%]"><Arbol /></div>
+    <div className="hidden xl:block absolute bottom-4 right-[7%]"><MunecoNieve /></div>
+  </div>
 );
 
 /** Saludo bajo el título. */
