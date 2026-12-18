@@ -309,7 +309,7 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       descripción del Panel en la portada al día. Intranet.gs cambia (texto del registro de permisos).
 - [ ] 18/12: **Adorno de Navidad en la portada** (petición de Miguel Ángel; la guirnalda de luces la quitó él): nieve que
       cae, Papá Noel en trineo (arriba, de izquierda a derecha) y los Reyes Magos en camello con la estrella (abajo, de
-      derecha a izquierda) cruzando a la vez cada 50 s, y
+      derecha a izquierda) cruzando a la vez nada más entrar y luego cada 40 s, y
       «¡Felices fiestas!» (`src/nucleo/AdornoNavidad.tsx`; dibujos propios, no emojis, que miran a lados distintos según el
       dispositivo). Sale solo del 1 de diciembre al 6 de enero según la
       fecha del dispositivo (se quita y vuelve sin tocar el código); no recibe clics, no se imprime y se queda quieto con

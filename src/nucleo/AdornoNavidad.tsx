@@ -49,11 +49,11 @@ const ESTILOS = `
 .navidad-balanceo { display: inline-block; transform-origin: 50% 0; animation: navidad-balanceo 3s ease-in-out infinite; }
 @keyframes navidad-cruzar {
   0% { transform: translateX(-24rem); }
-  40%, 100% { transform: translateX(105vw); }
+  50%, 100% { transform: translateX(105vw); }
 }
 @keyframes navidad-cruzar-al-reves {
   0% { transform: translateX(105vw); }
-  40%, 100% { transform: translateX(-24rem); }
+  50%, 100% { transform: translateX(-24rem); }
 }
 @keyframes navidad-volar {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
@@ -63,7 +63,7 @@ const ESTILOS = `
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
 }
-.navidad-viaje { position: absolute; left: 0; white-space: nowrap; transform: translateX(-24rem); animation: navidad-cruzar 50s linear infinite; }
+.navidad-viaje { position: absolute; left: 0; white-space: nowrap; transform: translateX(-24rem); animation: navidad-cruzar 40s linear infinite; }
 .navidad-al-reves { transform: translateX(105vw); animation-name: navidad-cruzar-al-reves; }
 .navidad-volar { display: inline-block; animation: navidad-volar 2.4s ease-in-out infinite; }
 .navidad-andar { display: inline-block; animation: navidad-andar 0.8s ease-in-out infinite; }
@@ -88,10 +88,10 @@ export const NieveNavidad: React.FC = () => (
       </div>
     ))}
     {/* A la vez: Papá Noel cruza volando por arriba de izquierda a derecha y los Reyes Magos por abajo de derecha a izquierda. */}
-    <div className="navidad-viaje top-24" style={{ animationDelay: '-46s' }}>
+    <div className="navidad-viaje top-24" style={{ animationDelay: '-39.5s' }}>
       <span className="navidad-volar"><TrineoPapaNoel /></span>
     </div>
-    <div className="navidad-viaje navidad-al-reves bottom-1" style={{ animationDelay: '-46s' }}>
+    <div className="navidad-viaje navidad-al-reves bottom-1" style={{ animationDelay: '-39.5s' }}>
       <ReyesMagos />
     </div>
   </div>
