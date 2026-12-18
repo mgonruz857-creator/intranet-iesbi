@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Adorno de Navidad de la portada: guirnalda de luces que parpadean, copos de nieve que caen, Papá Noel en trineo y los
+ * Adorno de Navidad de la portada: copos de nieve que caen, Papá Noel en trineo y los
  * Reyes Magos en camello cruzando la pantalla de vez en cuando, y un «¡Felices fiestas!».
  * Sale solo entre el 1 de diciembre y el 6 de enero (Reyes) de cada año, según la fecha del dispositivo: no hay que
  * tocar nada para quitarlo ni para que vuelva el curso que viene. No tapa ni bloquea nada (no recibe clics) y con
@@ -12,8 +12,6 @@ export function esTemporadaNavidad(hoy: Date = new Date()): boolean {
   return mes === 11 || (mes === 0 && hoy.getDate() <= 6);
 }
 
-const COLORES = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#ec4899'];
-const BOMBILLAS = 24;
 
 // Copos con posición, tamaño y ritmo fijos (pseudoaleatorios) para que no cambien en cada pintado.
 const COPOS = Array.from({ length: 28 }, (_, i) => {
@@ -84,11 +82,11 @@ export const NieveNavidad: React.FC = () => (
         <span style={{ animationDuration: `${c.duracion / 3}s`, ['--vaiven' as string]: `${c.vaiven}px` }}>❄</span>
       </div>
     ))}
-    {/* Papá Noel en su trineo cruza volando por arriba; medio minuto después pasan los Reyes Magos por abajo. */}
+    {/* A la vez: Papá Noel en su trineo cruza volando por arriba y los Reyes Magos pasan por abajo. */}
     <div className="navidad-viaje top-24" style={{ animationDelay: '-46s' }}>
       <span className="navidad-volar"><TrineoPapaNoel /></span>
     </div>
-    <div className="navidad-viaje bottom-1" style={{ animationDelay: '-21s' }}>
+    <div className="navidad-viaje bottom-1" style={{ animationDelay: '-46s' }}>
       <ReyesMagos />
     </div>
   </div>
@@ -157,39 +155,6 @@ const ReyesMagos: React.FC = () => (
     />
   </svg>
 );
-
-/** Guirnalda de luces de colores que parpadean, colgada en lo alto de la cabecera. */
-export const GuirnaldaNavidad: React.FC = () => {
-  const ancho = 600;
-  const paso = ancho / BOMBILLAS;
-  const cuerda = (x: number) => 6 + 10 * Math.sin((Math.PI * x) / (ancho / 3)) ** 2;
-  let d = `M 0 ${cuerda(0)}`;
-  for (let x = 5; x <= ancho; x += 5) d += ` L ${x} ${cuerda(x).toFixed(1)}`;
-  return (
-    <svg viewBox={`0 0 ${ancho} 36`} className="navidad w-full max-w-xl h-9" aria-hidden="true">
-      <path d={d} fill="none" stroke="#166534" strokeWidth="2" />
-      {Array.from({ length: BOMBILLAS }, (_, i) => {
-        const x = paso / 2 + i * paso;
-        const y = cuerda(x);
-        const color = COLORES[i % COLORES.length];
-        return (
-          <g key={i}>
-            <rect x={x - 2.5} y={y} width="5" height="4" rx="1" fill="#475569" />
-            <ellipse
-              className="navidad-luz"
-              cx={x}
-              cy={y + 10}
-              rx="4.5"
-              ry="7"
-              fill={color}
-              style={{ color, animationDelay: `${(i % 3) * 0.53}s` }}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-};
 
 /** Saludo bajo el título. */
 export const SaludoNavidad: React.FC = () => (

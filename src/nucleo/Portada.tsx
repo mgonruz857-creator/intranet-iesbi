@@ -4,7 +4,7 @@ import { ENLACES_EXTERNOS, type Modulo } from './modulos';
 import { ES_ENTORNO_PRUEBAS } from '../config/entorno';
 import { MenuUsuario } from './MenuUsuario';
 import type { Profesor } from '../modulos/convivencia/types/convivencia';
-import { esTemporadaNavidad, GuirnaldaNavidad, NieveNavidad, SaludoNavidad } from './AdornoNavidad';
+import { esTemporadaNavidad, NieveNavidad, SaludoNavidad } from './AdornoNavidad';
 import logo from '../modulos/convivencia/assets/images/logo_rectangular_iesbi.png';
 
 export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ usuario, modulos }) => {
@@ -22,7 +22,6 @@ export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ us
     </div>
     <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-8">
       <header className="flex flex-col items-center text-center gap-4 mb-10">
-        {navidad && <GuirnaldaNavidad />}
         <img src={logo} alt="IES Blas Infante" className="h-16 w-auto" />
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Intranet IES Blas Infante</h1>
