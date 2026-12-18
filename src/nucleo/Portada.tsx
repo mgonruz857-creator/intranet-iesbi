@@ -4,24 +4,29 @@ import { ENLACES_EXTERNOS, type Modulo } from './modulos';
 import { ES_ENTORNO_PRUEBAS } from '../config/entorno';
 import { MenuUsuario } from './MenuUsuario';
 import type { Profesor } from '../modulos/convivencia/types/convivencia';
+import { esTemporadaNavidad, NieveNavidad, SaludoNavidad } from './AdornoNavidad';
 import logo from '../modulos/convivencia/assets/images/logo_rectangular_iesbi.png';
 
-export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ usuario, modulos }) => (
-  <div className="min-h-screen bg-gradient-to-br from-sky-50/40 via-slate-50 to-blue-50/30 flex flex-col">
+export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ usuario, modulos }) => {
+  const navidad = esTemporadaNavidad();
+  return (
+  <div className="relative min-h-screen bg-gradient-to-br from-sky-50/40 via-slate-50 to-blue-50/30 flex flex-col">
+    {navidad && <NieveNavidad />}
     {ES_ENTORNO_PRUEBAS && (
-      <div className="w-full bg-amber-400 text-amber-950 text-center text-sm font-semibold py-1.5 px-4">
+      <div className="relative z-20 w-full bg-amber-400 text-amber-950 text-center text-sm font-semibold py-1.5 px-4">
         ENTORNO DE PRUEBAS · Datos ficticios · No introducir datos reales del alumnado
       </div>
     )}
-    <div className="w-full max-w-4xl mx-auto px-4 pt-4 flex items-center justify-end gap-3 text-sm">
+    <div className="relative z-20 w-full max-w-4xl mx-auto px-4 pt-4 flex items-center justify-end gap-3 text-sm">
       <MenuUsuario usuario={usuario} />
     </div>
-    <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-8">
+    <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-8">
       <header className="flex flex-col items-center text-center gap-4 mb-10">
         <img src={logo} alt="IES Blas Infante" className="h-16 w-auto" />
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Intranet IES Blas Infante</h1>
           <p className="text-slate-500 text-sm mt-1">Aplicaciones del centro para el profesorado</p>
+          {navidad && <SaludoNavidad />}
         </div>
       </header>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -77,6 +82,7 @@ export const Portada: React.FC<{ usuario: Profesor; modulos: Modulo[] }> = ({ us
         ))}
       </ul>
     </main>
-    <footer className="text-center text-xs text-slate-400 py-6">I.E.S. Blas Infante · Córdoba</footer>
+    <footer className="relative z-10 text-center text-xs text-slate-400 py-6">I.E.S. Blas Infante · Córdoba</footer>
   </div>
 );
+};
