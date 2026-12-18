@@ -51,6 +51,10 @@ const ESTILOS = `
   0% { transform: translateX(-24rem); }
   40%, 100% { transform: translateX(105vw); }
 }
+@keyframes navidad-cruzar-al-reves {
+  0% { transform: translateX(105vw); }
+  40%, 100% { transform: translateX(-24rem); }
+}
 @keyframes navidad-volar {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(14px) rotate(3deg); }
@@ -60,6 +64,7 @@ const ESTILOS = `
   50% { transform: translateY(-3px); }
 }
 .navidad-viaje { position: absolute; left: 0; white-space: nowrap; transform: translateX(-24rem); animation: navidad-cruzar 50s linear infinite; }
+.navidad-al-reves { transform: translateX(105vw); animation-name: navidad-cruzar-al-reves; }
 .navidad-volar { display: inline-block; animation: navidad-volar 2.4s ease-in-out infinite; }
 .navidad-andar { display: inline-block; animation: navidad-andar 0.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
@@ -82,11 +87,11 @@ export const NieveNavidad: React.FC = () => (
         <span style={{ animationDuration: `${c.duracion / 3}s`, ['--vaiven' as string]: `${c.vaiven}px` }}>❄</span>
       </div>
     ))}
-    {/* A la vez: Papá Noel en su trineo cruza volando por arriba y los Reyes Magos pasan por abajo. */}
+    {/* A la vez: Papá Noel cruza volando por arriba de izquierda a derecha y los Reyes Magos por abajo de derecha a izquierda. */}
     <div className="navidad-viaje top-24" style={{ animationDelay: '-46s' }}>
       <span className="navidad-volar"><TrineoPapaNoel /></span>
     </div>
-    <div className="navidad-viaje bottom-1" style={{ animationDelay: '-46s' }}>
+    <div className="navidad-viaje navidad-al-reves bottom-1" style={{ animationDelay: '-46s' }}>
       <ReyesMagos />
     </div>
   </div>
@@ -142,7 +147,7 @@ const Camello: React.FC<{ x: number; manto: string; corona: string; retraso: num
 );
 
 const ReyesMagos: React.FC = () => (
-  <svg viewBox="0 -4 230 68" className="w-56 sm:w-64 h-auto" aria-hidden="true">
+  <svg viewBox="0 -4 230 68" className="w-56 sm:w-64 h-auto -scale-x-100" aria-hidden="true">
     <Camello x={0} manto="#7c3aed" corona="#facc15" retraso={0} />
     <Camello x={62} manto="#15803d" corona="#facc15" retraso={0.27} />
     <Camello x={124} manto="#1d4ed8" corona="#facc15" retraso={0.53} />
