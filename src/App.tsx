@@ -5,6 +5,7 @@ import { MODULOS, type IdModulo } from './nucleo/modulos';
 import { irA, useRuta } from './nucleo/ruta';
 import { useSesionIntranet, usePermisosIntranet, avisarCambioSesion } from './nucleo/accesoUnico';
 import { EntornoBanner } from './modulos/convivencia/components/EntornoBanner';
+import { AdornoLogin, esTemporadaNavidad } from './nucleo/AdornoNavidad';
 import { LoginView } from './modulos/convivencia/components/LoginView';
 
 /**
@@ -49,6 +50,7 @@ export default function App() {
       <>
         <EntornoBanner />
         <LoginView onLoginSuccess={() => { irA(''); avisarCambioSesion(); }} titulo="Intranet IESBI" subtitulo="Aplicaciones del IES Blas Infante" />
+        {esTemporadaNavidad() && <AdornoLogin />}
       </>
     );
   }

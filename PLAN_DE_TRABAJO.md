@@ -311,6 +311,7 @@ creada; guía del día https://claude.ai/artifact/DJKHDFNPNnmwUYndTv5v1C; págin
       cae, Papá Noel en trineo (arriba, de izquierda a derecha) y los Reyes Magos en camello con la estrella (abajo, de
       derecha a izquierda) cruzando a la vez nada más entrar y luego cada 40 s, y
       «¡Felices fiestas!» (`src/nucleo/AdornoNavidad.tsx`; dibujos propios, no emojis, que miran a lados distintos según el
-      dispositivo). Sale solo del 1 de diciembre al 6 de enero según la
+      dispositivo). En la pantalla de inicio de sesión, parecido pero distinto (petición suya): algo de nieve,
+      estrella fugaz y, solo en pantallas anchas, árbol con luces y muñeco de nieve que saluda (`AdornoLogin`). Sale solo del 1 de diciembre al 6 de enero según la
       fecha del dispositivo (se quita y vuelve sin tocar el código); no recibe clics, no se imprime y se queda quieto con
       «reducir movimiento». Solo web, sin cambios de servidor. Propuesta en PR, pendiente de su visto bueno.
